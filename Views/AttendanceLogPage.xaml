@@ -65,7 +65,13 @@
                                             <Label Grid.Column="1" Text="{Binding Time}" FontSize="14" FontAttributes="Bold" VerticalOptions="Center" />
                                         </Grid>
                                         <Label Text="{Binding Subject}" FontSize="14" />
-                                        <Label Text="{Binding PersonText}" FontSize="15" FontAttributes="Bold" />
+                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                            <controls:Avatar PhotoPath="{Binding PhotoPath}" DisplayName="{Binding Faculty}" Size="64" VerticalOptions="Center" />
+                                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                                <Label Text="{Binding PersonText}" FontSize="15" FontAttributes="Bold" />
+                                                <Label Text="No verified photo yet" FontSize="11" TextColor="{StaticResource Gray600}" IsVisible="{Binding HasNoPhoto}" />
+                                            </VerticalStackLayout>
+                                        </Grid>
                                         <Label Text="{Binding PartText}" FontSize="12" FontAttributes="Italic" TextColor="{StaticResource Gray600}" IsVisible="{Binding HasPartText}" />
                                         <Label Text="{Binding State}" FontSize="12" TextColor="{StaticResource ForestMid}" />
                                         <Label Text="{Binding Notes, StringFormat='Notes: {0}'}" FontSize="12" TextColor="{StaticResource Gray600}" IsVisible="{Binding HasNotes}" />
@@ -92,6 +98,23 @@
                             </DataTemplate>
                         </BindableLayout.ItemTemplate>
                     </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Report: a class held in a different room, or taught by someone else -->
+            <Border Style="{StaticResource Card}" IsVisible="{Binding HasClasses}">
+                <VerticalStackLayout Spacing="12">
+                    <Label Text="Report something else" Style="{StaticResource SectionTitle}" />
+                    <Label Text="Use this when a class is held in a different room than its assigned one, or when someone else is teaching it. Compare the person with the photo on the class card. If you do not know who it is, look for them in the Directory tab (verified photos are shown there). IMS Personnel receive the report."
+                           FontSize="12" TextColor="{StaticResource Gray600}" />
+                    <controls:LabeledPicker Caption="Class" Title="Choose the class" ItemsSource="{Binding ReportClassLabels}" SelectedItem="{Binding SelectedReportClass, Mode=TwoWay}" />
+                    <controls:LabeledPicker Caption="What did you see?" Title="Choose" ItemsSource="{Binding ReportKinds}" SelectedItem="{Binding SelectedReportKind, Mode=TwoWay}" />
+                    <controls:LabeledPicker Caption="Room where the class is held" Title="Choose the room" ItemsSource="{Binding ReportRoomLabels}"
+                                            SelectedItem="{Binding SelectedReportRoom, Mode=TwoWay}" IsVisible="{Binding IsRoomReport}" />
+                    <controls:LabeledPicker Caption="Who is teaching?" Title="Choose the person" ItemsSource="{Binding ReportPersonLabels}"
+                                            SelectedItem="{Binding SelectedReportPerson, Mode=TwoWay}" IsVisible="{Binding IsPersonReport}" />
+                    <controls:LabeledEntry Caption="Notes (optional)" Placeholder="Anything IMS should know" Text="{Binding ReportNotes, Mode=TwoWay}" />
+                    <Button Text="Submit report" Command="{Binding SubmitReportCommand}" IsEnabled="{Binding IsNotBusy}" />
                 </VerticalStackLayout>
             </Border>
 

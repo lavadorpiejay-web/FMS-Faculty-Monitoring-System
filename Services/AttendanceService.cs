@@ -457,21 +457,21 @@ public sealed class AttendanceService
     // ------------------------------------------------------- irregularities
 
     private async Task AddIrregularityAsync(UserAccount me, IrregularityKind kind, ClassSchedule s, Classroom? expectedRoom,
-        Classroom? observedRoom, string notes, DateTime now, bool flagged, string flagReason)
+        Classroom? observedRoom, string notes, DateTime now, bool flagged, string flagReason, string observedPerson = "")
     {
         var list = await _storage.LoadAsync<IrregularityReport>(JsonStorageService.IrregularitiesFile);
         list.Add(new IrregularityReport
         {
             Id = ScheduleRules.NewId("I"), Kind = kind, ScheduleId = s.Id, FacultyName = s.FacultyName,
             ScheduleLabel = ScheduleRules.ScheduleLabel(s), ExpectedRoom = ScheduleRules.RoomLabel(expectedRoom),
-            ObservedRoom = observedRoom is null ? "" : ScheduleRules.RoomLabel(observedRoom), Notes = notes,
+            ObservedRoom = observedRoom is null ? "" : ScheduleRules.RoomLabel(observedRoom), ObservedPerson = observedPerson, Notes = notes,
             Date = ScheduleRules.DateText(now), Flagged = flagged, FlagReason = flagReason,
             CheckerUserId = me.Id, CheckerName = me.FullName, TimestampUtc = DateTime.UtcNow
         });
         await _storage.SaveAsync(JsonStorageService.IrregularitiesFile, list);
     }
 
-    public async Task<OperationResult> ReportAsync(IrregularityKind kind, string scheduleId, string? observedRoomId, string notes)
+    public async Task<OperationResult> ReportAsync(IrregularityKind kind, string scheduleId, string? observedRoomId, string notes, string observedPerson = "")
     {
         var me = await FreshMeAsync();
         if (me is null) return Fail("Only READS can report irregularities.");
@@ -492,9 +492,13 @@ public sealed class AttendanceService
             if (observed.Id == s.ClassroomId) return Fail("That is the assigned room. Choose the room you actually saw.");
         }
 
+        observedPerson = (observedPerson ?? "").Trim();
+        if (kind == IrregularityKind.DifferentInstructor && observedPerson.Equals(s.FacultyName, StringComparison.OrdinalIgnoreCase))
+            return Fail("That is the person assigned to this class. If they were missing, use Not in the Room instead.");
+
         var inScope = InScope(me, await MyAssignedIdsAsync(me), s, now);
         await AddIrregularityAsync(me, kind, s, expected, observed, notes.Trim(), now, !inScope,
-            inScope ? "" : "Report does not match the checker's assigned schedule");
+            inScope ? "" : "Report does not match the checker's assigned schedule", observedPerson);
         return new OperationResult(true, inScope
             ? "Irregularity report submitted to IMS Personnel."
             : "Report submitted and flagged, because IMS did not assign this class to you (or it is outside your Work Time).");
@@ -508,6 +512,32 @@ public sealed class AttendanceService
         await _storage.InitializeAsync();
         var logs = await _storage.LoadAsync<AttendanceLog>(JsonStorageService.AttendanceFile);
         return logs.OrderByDescending(l => l.TimestampUtc).Take(count).ToList();
+    }
+
+    /// <summary>Every room, for "the class is held in a different room".</summary>
+    public async Task<List<ListRow>> GetReportRoomsAsync()
+    {
+        await _storage.InitializeAsync();
+        var rooms = await _storage.LoadAsync<Classroom>(JsonStorageService.ClassroomsFile);
+        return rooms.OrderBy(r => r.Building).ThenBy(r => r.Floor).ThenBy(r => r.RoomNo, StringComparer.Ordinal)
+            .Select(r => new ListRow(r.Id, ScheduleRules.RoomLabel(r), "")).ToList();
+    }
+
+    /// <summary>The Deans, Chairpersons and Faculty of the Scholar's assigned school, to say who was seen teaching (Id = the person's name).</summary>
+    public async Task<List<ListRow>> GetReportPeopleAsync()
+    {
+        var me = await FreshMeAsync();
+        if (me is null || me.AssignedSchool.Length == 0) return new();
+        var users = await _storage.LoadAsync<UserAccount>(JsonStorageService.UsersFile);
+        var usable = users.Where(u => u.IsUsable).Select(u => u.Id).ToHashSet();
+        var faculty = await _storage.LoadAsync<FacultyMember>(JsonStorageService.FacultyFile);
+
+        var list = new List<ListRow>();
+        list.AddRange(users.Where(u => u.IsUsable && u.School == me.AssignedSchool && u.Role is UserRole.Dean or UserRole.Chairperson)
+            .Select(u => new ListRow(u.FullName, u.Role == UserRole.Dean ? $"{u.FullName} (Dean)" : $"{u.FullName} (Chairperson, {u.Department})", "")));
+        list.AddRange(faculty.Where(f => f.School == me.AssignedSchool && (f.UserId is null || usable.Contains(f.UserId)))
+            .Select(f => new ListRow(f.FullName, $"{f.FullName} (Faculty, {f.Department})", "")));
+        return list.GroupBy(r => r.Id).Select(g => g.First()).OrderBy(r => r.Title).ToList();
     }
 
     public async Task<List<IrregularityReport>> GetIrregularitiesForImsAsync(int count)

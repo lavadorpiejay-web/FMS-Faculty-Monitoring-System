@@ -9,12 +9,18 @@ public partial class ProfileViewModel : PageViewModelBase
 {
     private readonly SessionService _session;
     private readonly ResignationService _resignations;
+    private readonly PhotoService _photos;
 
-    public ProfileViewModel(SessionService session, ResignationService resignations)
+    public ProfileViewModel(SessionService session, ResignationService resignations, PhotoService photos)
     {
         _session = session;
         _resignations = resignations;
+        _photos = photos;
     }
+
+    // ---- Profile photo (IMS Personnel compare it with the hard-copy records before READS can see it)
+    [ObservableProperty] private string _photoPath = "";
+    [ObservableProperty] private string _photoStatusText = "";
 
     [ObservableProperty] private string _fullName = "";
     [ObservableProperty] private string _sisId = "";
@@ -52,7 +58,36 @@ public partial class ProfileViewModel : PageViewModelBase
         ReportsTo = info.ReportsTo;
         Oversees = info.Oversees;
 
+        await LoadPhotoAsync();
         await LoadResignationAsync();
+    }
+
+    private async Task LoadPhotoAsync()
+    {
+        var mine = await _photos.GetMineAsync();
+        PhotoPath = mine.Path;
+        PhotoStatusText = mine.Record switch
+        {
+            null => "No photo yet. Upload a clear photo of your face. IMS Personnel will compare it with your records, then READS can see it.",
+            { Status: PhotoStatus.Pending } => "Waiting for IMS Personnel to compare it with your records. READS cannot see it yet.",
+            { Status: PhotoStatus.Verified } => "Verified by IMS Personnel. READS can see it.",
+            var r => $"Rejected by IMS Personnel: {r.RejectReason} Upload another photo."
+        };
+    }
+
+    [RelayCommand]
+    private async Task ChoosePhotoAsync()
+    {
+        if (IsBusy) return;
+        try
+        {
+            IsBusy = true;
+            ClearMessages();
+            var result = await _photos.ChooseMineAsync();
+            if (result is not null) Show(result);
+            await LoadPhotoAsync();
+        }
+        finally { IsBusy = false; }
     }
 
     private async Task LoadResignationAsync()

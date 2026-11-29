@@ -116,6 +116,42 @@
                     </VerticalStackLayout>
                 </VerticalStackLayout>
             </Border>
+
+            <!-- Photos: IMS Personnel compare each uploaded photo with the person's hard-copy records -->
+            <Border Style="{StaticResource Card}" Padding="20" IsVisible="{Binding IsIms}">
+                <VerticalStackLayout Spacing="12">
+                    <Label Text="{Binding PhotoReviewsHeading}" Style="{StaticResource SectionTitle}" />
+                    <Label Text="Compare each photo with the person's hard-copy records (their ID photo on file). Verify it only when it is the same person. READS can see verified photos only."
+                           FontSize="12" TextColor="{StaticResource Gray600}" />
+                    <Label Text="No photo is waiting for a check." FontSize="14" TextColor="{StaticResource Gray600}"
+                           IsVisible="{Binding PhotoReviewsEmpty}" />
+                    <VerticalStackLayout Spacing="18" BindableLayout.ItemsSource="{Binding PhotoReviews}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="models:PhotoReview">
+                                <VerticalStackLayout Spacing="8">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+                                        <controls:Avatar PhotoPath="{Binding PhotoPath}" DisplayName="{Binding Name}" Size="110" />
+                                        <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                            <Label Text="{Binding Name}" FontAttributes="Bold" FontSize="15" />
+                                            <Label Text="{Binding RoleText}" FontSize="12" TextColor="{StaticResource Gray600}" />
+                                            <Label Text="{Binding SisId, StringFormat='ID: {0}'}" FontSize="12" TextColor="{StaticResource Gray600}" />
+                                            <Label Text="{Binding Unit}" FontSize="12" TextColor="{StaticResource Gray600}" />
+                                        </VerticalStackLayout>
+                                    </Grid>
+                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                        <Button Text="Matches records" HeightRequest="40" FontSize="13"
+                                                Command="{Binding Source={RelativeSource AncestorType={x:Type vm:ApprovalsHomeViewModel}}, Path=VerifyPhotoCommand}"
+                                                CommandParameter="{Binding .}" />
+                                        <Button Grid.Column="1" Text="Does not match" HeightRequest="40" FontSize="13" Style="{StaticResource OutlineButton}"
+                                                Command="{Binding Source={RelativeSource AncestorType={x:Type vm:ApprovalsHomeViewModel}}, Path=RejectPhotoCommand}"
+                                                CommandParameter="{Binding .}" />
+                                    </Grid>
+                                </VerticalStackLayout>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
         </VerticalStackLayout>
     </controls:DraggableScrollView>
 </ContentPage>

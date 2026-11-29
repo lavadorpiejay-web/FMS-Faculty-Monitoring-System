@@ -10,10 +10,15 @@
     <controls:DraggableScrollView>
         <VerticalStackLayout Padding="20" Spacing="16">
 
-            <VerticalStackLayout Spacing="2">
-                <Label Text="{Binding RoleText}" FontSize="12" FontAttributes="Bold" CharacterSpacing="1" TextColor="{StaticResource ForestMid}" />
-                <Label Text="{Binding Name}" FontSize="22" FontAttributes="Bold" TextColor="{StaticResource DeepGreen}" />
-            </VerticalStackLayout>
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                <controls:Avatar PhotoPath="{Binding PhotoPath}" DisplayName="{Binding Name}" Size="96" VerticalOptions="Center" />
+                <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                    <Label Text="{Binding RoleText}" FontSize="12" FontAttributes="Bold" CharacterSpacing="1" TextColor="{StaticResource ForestMid}" />
+                    <Label Text="{Binding Name}" FontSize="22" FontAttributes="Bold" TextColor="{StaticResource DeepGreen}" />
+                    <Label Text="No verified photo yet. IMS Personnel verify a photo after the person uploads it." FontSize="11"
+                           TextColor="{StaticResource Gray600}" IsVisible="{Binding HasNoPhoto}" />
+                </VerticalStackLayout>
+            </Grid>
 
             <Border Style="{StaticResource Card}" Padding="20">
                 <VerticalStackLayout Spacing="10">

@@ -27,11 +27,13 @@ public sealed class DirectoryService
 {
     private readonly JsonStorageService _storage;
     private readonly SessionService _session;
+    private readonly PhotoService _photos;
 
-    public DirectoryService(JsonStorageService storage, SessionService session)
+    public DirectoryService(JsonStorageService storage, SessionService session, PhotoService photos)
     {
         _storage = storage;
         _session = session;
+        _photos = photos;
     }
 
     // Faculty whose account is still unverified or waiting for approval are not listed yet.
@@ -47,6 +49,7 @@ public sealed class DirectoryService
         if (current is null || current.Role != UserRole.ReadsScholar) return DirectoryResult.NotAssigned;
 
         await _storage.InitializeAsync();
+        await _photos.RefreshAsync();
         var users = await _storage.LoadAsync<UserAccount>(JsonStorageService.UsersFile);
 
         // Re-read the account so an assignment made by IMS Personnel shows up without signing out.
@@ -91,11 +94,12 @@ public sealed class DirectoryService
         return new DirectoryResult(true, school, dept, deans, chairs, members, departments);
     }
 
-    private static DirectoryEntry UserEntry(UserAccount u, string role, string detail) =>
-        new(u.FullName, detail, u.Id, role, u.SisId, u.Email, u.School, u.Department);
+    private DirectoryEntry UserEntry(UserAccount u, string role, string detail) =>
+        new(u.FullName, detail, u.Id, role, u.SisId, u.Email, u.School, u.Department) { PhotoPath = _photos.VerifiedPath(u.Id) ?? "" };
 
-    private static DirectoryEntry FacultyEntry(FacultyMember f) =>
-        new(f.FullName, $"Faculty, {f.Department}", f.UserId ?? "", "Faculty", f.EmployeeNo, f.Email, f.School, f.Department);
+    private DirectoryEntry FacultyEntry(FacultyMember f) =>
+        new(f.FullName, $"Faculty, {f.Department}", f.UserId ?? "", "Faculty", f.EmployeeNo, f.Email, f.School, f.Department)
+        { PhotoPath = _photos.VerifiedPath(f.UserId) ?? "" };
 
     /// <summary>
     /// READS Scholar: the full page of one Dean, Chairperson or Faculty member of the assigned school. Faculty: the subjects they teach

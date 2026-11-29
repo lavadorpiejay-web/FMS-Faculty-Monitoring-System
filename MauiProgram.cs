@@ -40,6 +40,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<ChangeRequestService>();
         builder.Services.AddSingleton<AttendanceService>();
         builder.Services.AddSingleton<ResignationService>();
+        builder.Services.AddSingleton<PhotoService>();
 
         // Shell
         builder.Services.AddSingleton<AppShell>();

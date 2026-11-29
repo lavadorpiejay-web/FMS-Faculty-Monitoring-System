@@ -79,6 +79,8 @@ public sealed record DirectoryEntry(string Name, string Detail, string UserId = 
     string SisId = "", string Email = "", string School = "", string Department = "")
 {
     public bool IsFaculty => Role == "Faculty";
+    /// <summary>The person's VERIFIED photo file ("" = no verified photo). READS only ever see verified photos.</summary>
+    public string PhotoPath { get; init; } = "";
 }
 
 /// <summary>Everything the READS Directory shows about one Dean, Chairperson or Faculty member.</summary>

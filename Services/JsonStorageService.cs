@@ -22,6 +22,7 @@ public sealed class JsonStorageService
     public const string AuditFile = "audit.json";
     public const string NotificationsFile = "notifications.json";
     public const string ResignationsFile = "resignations.json";
+    public const string PhotosFile = "photos.json";
 
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
     {
@@ -61,6 +62,7 @@ public sealed class JsonStorageService
             if (!Exists(AuditFile))      await WriteAsync(AuditFile, new List<AuditEntry>());
             if (!Exists(NotificationsFile)) await WriteAsync(NotificationsFile, new List<AppNotification>());
             if (!Exists(ResignationsFile)) await WriteAsync(ResignationsFile, new List<ResignationRequest>());
+            if (!Exists(PhotosFile)) await WriteAsync(PhotosFile, new List<ProfilePhoto>());
 
             _initialized = true;
         }

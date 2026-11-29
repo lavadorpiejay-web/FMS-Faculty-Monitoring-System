@@ -11,91 +11,122 @@
         <VerticalStackLayout Padding="20" Spacing="16">
             <VerticalStackLayout Spacing="4">
               <Label Text="Master schedule" FontSize="20" FontAttributes="Bold" TextColor="{StaticResource DeepGreen}" />
-              <Label Text="Faculty classes alongside READS: assigned school and Work Time." FontSize="13" TextColor="{StaticResource Gray600}" />
+              <Label Text="Faculty classes alongside READS: assigned school and Work Time. Tap a section to open or close it." FontSize="13" TextColor="{StaticResource Gray600}" />
             </VerticalStackLayout>
             <Border Style="{StaticResource Card}" Padding="20">
               <VerticalStackLayout Spacing="12">
-                <Label Text="{Binding ScheduleHeading}" Style="{StaticResource SectionTitle}" />
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                  <Label Text="{Binding ScheduleArrow}" FontSize="12" TextColor="{StaticResource ForestMid}" VerticalOptions="Center" />
+                  <Label Grid.Column="1" Text="{Binding ScheduleHeading}" Style="{StaticResource SectionTitle}" />
+                  <Grid.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding ToggleScheduleCommand}" />
+                  </Grid.GestureRecognizers>
+                </Grid>
+                <VerticalStackLayout Spacing="12" IsVisible="{Binding ScheduleOpen}">
                 <controls:LabeledPicker Caption="Department" Title="All departments" ItemsSource="{Binding DepartmentFilters}" SelectedItem="{Binding SelectedDepartment, Mode=TwoWay}" />
-                <VerticalStackLayout Spacing="12" BindableLayout.ItemsSource="{Binding ScheduleRows}">
-                  <BindableLayout.ItemTemplate>
-                    <DataTemplate x:DataType="models:ListRow">
-                      <VerticalStackLayout Spacing="3">
-                        <Label Text="{Binding Title}" FontAttributes="Bold" FontSize="15" />
-                        <Label Text="{Binding Detail}" FontSize="12" TextColor="{StaticResource Gray600}" />
-                        <Label Text="{Binding Extra}" FontSize="12" TextColor="{StaticResource ForestMid}" />
-
-                      </VerticalStackLayout>
-                    </DataTemplate>
-                  </BindableLayout.ItemTemplate>
+                  <VerticalStackLayout Spacing="12" BindableLayout.ItemsSource="{Binding ScheduleRows}">
+                    <BindableLayout.ItemTemplate>
+                      <DataTemplate x:DataType="models:ListRow">
+                        <VerticalStackLayout Spacing="3">
+                          <Label Text="{Binding Title}" FontAttributes="Bold" FontSize="15" />
+                          <Label Text="{Binding Detail}" FontSize="12" TextColor="{StaticResource Gray600}" />
+                          <Label Text="{Binding Extra}" FontSize="12" TextColor="{StaticResource ForestMid}" />
+                        </VerticalStackLayout>
+                      </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                  </VerticalStackLayout>
                 </VerticalStackLayout>
               </VerticalStackLayout>
             </Border>
             <Border Style="{StaticResource Card}" Padding="20">
               <VerticalStackLayout Spacing="12">
-                <Label Text="READS duty and monitoring assignments" Style="{StaticResource SectionTitle}" />
-                <VerticalStackLayout Spacing="12" BindableLayout.ItemsSource="{Binding DutyRows}">
-                  <BindableLayout.ItemTemplate>
-                    <DataTemplate x:DataType="models:ListRow">
-                      <VerticalStackLayout Spacing="3">
-                        <Label Text="{Binding Title}" FontAttributes="Bold" FontSize="15" />
-                        <Label Text="{Binding Detail}" FontSize="12" TextColor="{StaticResource Gray600}" />
-
-
-                      </VerticalStackLayout>
-                    </DataTemplate>
-                  </BindableLayout.ItemTemplate>
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                  <Label Text="{Binding DutyArrow}" FontSize="12" TextColor="{StaticResource ForestMid}" VerticalOptions="Center" />
+                  <Label Grid.Column="1" Text="{Binding DutyHeading}" Style="{StaticResource SectionTitle}" />
+                  <Grid.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding ToggleDutyCommand}" />
+                  </Grid.GestureRecognizers>
+                </Grid>
+                <VerticalStackLayout Spacing="12" IsVisible="{Binding DutyOpen}">
+                  <VerticalStackLayout Spacing="12" BindableLayout.ItemsSource="{Binding DutyRows}">
+                    <BindableLayout.ItemTemplate>
+                      <DataTemplate x:DataType="models:ListRow">
+                        <VerticalStackLayout Spacing="3">
+                          <Label Text="{Binding Title}" FontAttributes="Bold" FontSize="15" />
+                          <Label Text="{Binding Detail}" FontSize="12" TextColor="{StaticResource Gray600}" />
+                        </VerticalStackLayout>
+                      </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                  </VerticalStackLayout>
                 </VerticalStackLayout>
               </VerticalStackLayout>
             </Border>
             <Border Style="{StaticResource Card}" Padding="20">
               <VerticalStackLayout Spacing="12">
-                <Label Text="Irregularity reports" Style="{StaticResource SectionTitle}" />
-                <VerticalStackLayout Spacing="12" BindableLayout.ItemsSource="{Binding IrregularityRows}">
-                  <BindableLayout.ItemTemplate>
-                    <DataTemplate x:DataType="models:ListRow">
-                      <VerticalStackLayout Spacing="3">
-                        <Label Text="{Binding Title}" FontAttributes="Bold" FontSize="15" />
-                        <Label Text="{Binding Detail}" FontSize="12" TextColor="{StaticResource Gray600}" />
-
-
-                      </VerticalStackLayout>
-                    </DataTemplate>
-                  </BindableLayout.ItemTemplate>
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                  <Label Text="{Binding IrregularityArrow}" FontSize="12" TextColor="{StaticResource ForestMid}" VerticalOptions="Center" />
+                  <Label Grid.Column="1" Text="{Binding IrregularityHeading}" Style="{StaticResource SectionTitle}" />
+                  <Grid.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding ToggleIrregularityCommand}" />
+                  </Grid.GestureRecognizers>
+                </Grid>
+                <VerticalStackLayout Spacing="12" IsVisible="{Binding IrregularityOpen}">
+                  <VerticalStackLayout Spacing="12" BindableLayout.ItemsSource="{Binding IrregularityRows}">
+                    <BindableLayout.ItemTemplate>
+                      <DataTemplate x:DataType="models:ListRow">
+                        <VerticalStackLayout Spacing="3">
+                          <Label Text="{Binding Title}" FontAttributes="Bold" FontSize="15" />
+                          <Label Text="{Binding Detail}" FontSize="12" TextColor="{StaticResource Gray600}" />
+                        </VerticalStackLayout>
+                      </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                  </VerticalStackLayout>
                 </VerticalStackLayout>
               </VerticalStackLayout>
             </Border>
             <Border Style="{StaticResource Card}" Padding="20">
               <VerticalStackLayout Spacing="12">
-                <Label Text="Recent attendance entries" Style="{StaticResource SectionTitle}" />
-                <VerticalStackLayout Spacing="12" BindableLayout.ItemsSource="{Binding LogRows}">
-                  <BindableLayout.ItemTemplate>
-                    <DataTemplate x:DataType="models:ListRow">
-                      <VerticalStackLayout Spacing="3">
-                        <Label Text="{Binding Title}" FontAttributes="Bold" FontSize="15" />
-                        <Label Text="{Binding Detail}" FontSize="12" TextColor="{StaticResource Gray600}" />
-
-
-                      </VerticalStackLayout>
-                    </DataTemplate>
-                  </BindableLayout.ItemTemplate>
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                  <Label Text="{Binding LogArrow}" FontSize="12" TextColor="{StaticResource ForestMid}" VerticalOptions="Center" />
+                  <Label Grid.Column="1" Text="{Binding LogHeading}" Style="{StaticResource SectionTitle}" />
+                  <Grid.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding ToggleLogCommand}" />
+                  </Grid.GestureRecognizers>
+                </Grid>
+                <VerticalStackLayout Spacing="12" IsVisible="{Binding LogOpen}">
+                  <VerticalStackLayout Spacing="12" BindableLayout.ItemsSource="{Binding LogRows}">
+                    <BindableLayout.ItemTemplate>
+                      <DataTemplate x:DataType="models:ListRow">
+                        <VerticalStackLayout Spacing="3">
+                          <Label Text="{Binding Title}" FontAttributes="Bold" FontSize="15" />
+                          <Label Text="{Binding Detail}" FontSize="12" TextColor="{StaticResource Gray600}" />
+                        </VerticalStackLayout>
+                      </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                  </VerticalStackLayout>
                 </VerticalStackLayout>
               </VerticalStackLayout>
             </Border>
             <Border Style="{StaticResource Card}" Padding="20">
               <VerticalStackLayout Spacing="12">
-                <Label Text="Change history" Style="{StaticResource SectionTitle}" />
-                <VerticalStackLayout Spacing="12" BindableLayout.ItemsSource="{Binding AuditRows}">
-                  <BindableLayout.ItemTemplate>
-                    <DataTemplate x:DataType="models:ListRow">
-                      <VerticalStackLayout Spacing="3">
-                        <Label Text="{Binding Title}" FontAttributes="Bold" FontSize="15" />
-                        <Label Text="{Binding Detail}" FontSize="12" TextColor="{StaticResource Gray600}" />
-
-
-                      </VerticalStackLayout>
-                    </DataTemplate>
-                  </BindableLayout.ItemTemplate>
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                  <Label Text="{Binding AuditArrow}" FontSize="12" TextColor="{StaticResource ForestMid}" VerticalOptions="Center" />
+                  <Label Grid.Column="1" Text="{Binding AuditHeading}" Style="{StaticResource SectionTitle}" />
+                  <Grid.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding ToggleAuditCommand}" />
+                  </Grid.GestureRecognizers>
+                </Grid>
+                <VerticalStackLayout Spacing="12" IsVisible="{Binding AuditOpen}">
+                  <VerticalStackLayout Spacing="12" BindableLayout.ItemsSource="{Binding AuditRows}">
+                    <BindableLayout.ItemTemplate>
+                      <DataTemplate x:DataType="models:ListRow">
+                        <VerticalStackLayout Spacing="3">
+                          <Label Text="{Binding Title}" FontAttributes="Bold" FontSize="15" />
+                          <Label Text="{Binding Detail}" FontSize="12" TextColor="{StaticResource Gray600}" />
+                        </VerticalStackLayout>
+                      </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                  </VerticalStackLayout>
                 </VerticalStackLayout>
               </VerticalStackLayout>
             </Border>

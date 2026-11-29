@@ -21,14 +21,20 @@ public partial class ApprovalsHomeViewModel : PageViewModelBase
     private readonly ChangeRequestService _changes;
     private readonly ResignationService _resignations;
     private readonly SessionService _session;
+    private readonly PhotoService _photos;
 
-    public ApprovalsHomeViewModel(ApprovalService approvals, ChangeRequestService changes, ResignationService resignations, SessionService session)
+    public ApprovalsHomeViewModel(ApprovalService approvals, ChangeRequestService changes, ResignationService resignations, SessionService session, PhotoService photos)
     {
         _approvals = approvals;
         _changes = changes;
         _resignations = resignations;
         _session = session;
+        _photos = photos;
     }
+
+    public ObservableCollection<PhotoReview> PhotoReviews { get; } = new();
+    [ObservableProperty] private string _photoReviewsHeading = "Photos to check";
+    [ObservableProperty] private bool _photoReviewsEmpty;
 
     public ObservableCollection<PendingApproval> Accounts { get; } = new();
     public ObservableCollection<ListRow> Requests { get; } = new();
@@ -138,7 +144,14 @@ public partial class ApprovalsHomeViewModel : PageViewModelBase
         ResignationsEmpty = Resignations.Count == 0;
         ResignationsHeading = Resignations.Count == 0 ? "Resignations" : $"Resignations waiting ({Resignations.Count})";
 
-        var total = Accounts.Count + Requests.Count + Resignations.Count;
+        // ---- Photos (IMS Personnel compare each one with the hard-copy records)
+        PhotoReviews.Clear();
+        if (role == UserRole.ImsPersonnel)
+            foreach (var review in await _photos.GetPendingForImsAsync()) PhotoReviews.Add(review);
+        PhotoReviewsEmpty = PhotoReviews.Count == 0;
+        PhotoReviewsHeading = PhotoReviews.Count == 0 ? "Photos to check" : $"Photos to check ({PhotoReviews.Count})";
+
+        var total = Accounts.Count + Requests.Count + Resignations.Count + PhotoReviews.Count;
         Summary = total == 0 ? "Nothing is waiting for you."
             : total == 1 ? "1 item is waiting for you." : $"{total} items are waiting for you.";
     }
@@ -166,6 +179,39 @@ public partial class ApprovalsHomeViewModel : PageViewModelBase
             ClearMessages();
             var (ok, text) = await _approvals.DecideAsync(item.UserId, approve);
             if (ok) SuccessMessage = text; else ErrorMessage = text;
+            await RefreshAsync();
+        }
+        finally { IsBusy = false; }
+    }
+
+    // ------------------------------------------------------------- Photos
+
+    [RelayCommand]
+    private async Task VerifyPhotoAsync(PhotoReview? review)
+    {
+        if (review is null || IsBusy) return;
+        try
+        {
+            IsBusy = true;
+            ClearMessages();
+            Show(await _photos.VerifyAsync(review.UserId));
+            await RefreshAsync();
+        }
+        finally { IsBusy = false; }
+    }
+
+    [RelayCommand]
+    private async Task RejectPhotoAsync(PhotoReview? review)
+    {
+        if (review is null || IsBusy) return;
+        var reason = await Shell.Current.DisplayPromptAsync("Reject photo",
+            $"Why does the photo of {review.Name} not match their records? They will see this reason.", "Reject", "Cancel", "Reason", 200);
+        if (reason is null) return;   // cancelled
+        try
+        {
+            IsBusy = true;
+            ClearMessages();
+            Show(await _photos.RejectAsync(review.UserId, reason));
             await RefreshAsync();
         }
         finally { IsBusy = false; }

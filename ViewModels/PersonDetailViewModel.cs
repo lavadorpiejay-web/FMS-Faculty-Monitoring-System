@@ -16,13 +16,19 @@ public partial class PersonDetailViewModel : PageViewModelBase
 {
     private readonly DirectoryService _directory;
     private readonly AttendanceService _attendance;
+    private readonly PhotoService _photos;
     private DirectoryEntry? _entry;
 
-    public PersonDetailViewModel(DirectoryService directory, AttendanceService attendance)
+    public PersonDetailViewModel(DirectoryService directory, AttendanceService attendance, PhotoService photos)
     {
         _directory = directory;
         _attendance = attendance;
+        _photos = photos;
     }
+
+    /// <summary>The person's photo, only when IMS Personnel verified it against the hard-copy records.</summary>
+    [ObservableProperty] private string _photoPath = "";
+    [ObservableProperty] private bool _hasNoPhoto = true;
 
     public ObservableCollection<ListRow> Subjects { get; } = new();
     public ObservableCollection<ListRow> Related { get; } = new();
@@ -63,6 +69,10 @@ public partial class PersonDetailViewModel : PageViewModelBase
             ErrorMessage = "This person is not in your assigned school.";
             return;
         }
+
+        await _photos.RefreshAsync();
+        PhotoPath = _photos.VerifiedPath(_entry.UserId) ?? "";
+        HasNoPhoto = PhotoPath.Length == 0;
 
         Name = detail.Name;
         RoleText = detail.RoleText;

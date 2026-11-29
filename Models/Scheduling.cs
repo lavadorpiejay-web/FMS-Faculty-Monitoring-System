@@ -5,7 +5,8 @@ public enum AttendanceStatus { Present, Late, Absent }
 /// owned by another school: the owner's Dean must give permission before the class is saved.</summary>
 public enum ChangeKind { Schedule, Room, RoomUse }
 public enum ChangeStatus { Pending, Approved, Declined, Applied }
-public enum IrregularityKind { FacultyNotInRoom, UnapprovedRoom, OutsideAssignment }
+// DifferentInstructor was added last so reports saved before it keep their meaning.
+public enum IrregularityKind { FacultyNotInRoom, UnapprovedRoom, OutsideAssignment, DifferentInstructor }
 
 /// <summary>One weekly class: who teaches what, where and when. Times are "HH:mm" (24 hour) text.</summary>
 public sealed record ClassSchedule
@@ -170,6 +171,8 @@ public sealed record IrregularityReport
     public string ScheduleLabel { get; init; } = "";
     public string ExpectedRoom { get; init; } = "";
     public string ObservedRoom { get; init; } = "";
+    /// <summary>For DifferentInstructor: who the READS saw teaching (empty = could not tell who).</summary>
+    public string ObservedPerson { get; init; } = "";
     public string Notes { get; init; } = "";
     public string Date { get; init; } = "";
     public bool Flagged { get; init; }
@@ -244,6 +247,9 @@ public sealed record MonitorRow(string ScheduleId, string Title, string Detail, 
     public string Subject { get; init; } = "";
     public string Faculty { get; init; } = "";
     public string FacultyUserId { get; init; } = "";
+    /// <summary>The assigned person's VERIFIED photo file ("" = none), so the READS can compare it with who is in the room.</summary>
+    public string PhotoPath { get; init; } = "";
+    public bool HasNoPhoto => PhotoPath.Length == 0;
     /// <summary>Faculty, Chairperson or Dean: whoever handles the subject.</summary>
     public string FacultyRole { get; init; } = "Faculty";
     /// <summary>"Both", "Start" or "End": which checks of this class belong to this Scholar.</summary>
