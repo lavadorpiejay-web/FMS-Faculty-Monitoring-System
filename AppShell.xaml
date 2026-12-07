@@ -12,6 +12,8 @@
     <TabBar x:Name="FacultyTabs" IsVisible="False">
         <ShellContent Title="Home" Route="FacultyHome" ContentTemplate="{DataTemplate views:DashboardPage}" />
         <ShellContent Title="Schedule" Route="FacultySchedule" ContentTemplate="{DataTemplate views:FacultySchedulePage}" />
+        <ShellContent Title="Attendance" Route="FacultyAttendance" ContentTemplate="{DataTemplate views:MyAttendancePage}" />
+        <ShellContent Title="Requests" Route="FacultyRequests" ContentTemplate="{DataTemplate views:MyRequestsPage}" />
         <ShellContent Title="Profile" Route="FacultyProfile" ContentTemplate="{DataTemplate views:ProfilePage}" />
     </TabBar>
 
@@ -30,6 +32,7 @@
         <ShellContent Title="Duty" Route="ImsPersonnelDuty" ContentTemplate="{DataTemplate views:DutyPage}" />
         <ShellContent Title="Master" Route="ImsPersonnelMaster" ContentTemplate="{DataTemplate views:MasterPage}" />
         <ShellContent Title="Assign" Route="ImsPersonnelAssign" ContentTemplate="{DataTemplate views:AssignmentsPage}" />
+        <ShellContent Title="Records" Route="ImsPersonnelRecords" ContentTemplate="{DataTemplate views:UnitAttendancePage}" />
         <ShellContent Title="Profile" Route="ImsPersonnelProfile" ContentTemplate="{DataTemplate views:ProfilePage}" />
     </TabBar>
 
@@ -37,6 +40,8 @@
         <ShellContent Title="Home" Route="ChairpersonHome" ContentTemplate="{DataTemplate views:ApprovalsHomePage}" />
         <ShellContent Title="Faculty" Route="ChairpersonFaculty" ContentTemplate="{DataTemplate views:DepartmentFacultyPage}" />
         <ShellContent Title="My schedule" Route="ChairpersonSchedule" ContentTemplate="{DataTemplate views:MySchedulePage}" />
+        <ShellContent Title="Attendance" Route="ChairpersonAttendance" ContentTemplate="{DataTemplate views:UnitAttendancePage}" />
+        <ShellContent Title="Requests" Route="ChairpersonRequests" ContentTemplate="{DataTemplate views:MyRequestsPage}" />
         <ShellContent Title="Profile" Route="ChairpersonProfile" ContentTemplate="{DataTemplate views:ProfilePage}" />
     </TabBar>
 
@@ -44,6 +49,7 @@
         <ShellContent Title="Home" Route="DeanHome" ContentTemplate="{DataTemplate views:ApprovalsHomePage}" />
         <ShellContent Title="Departments" Route="DeanDepartments" ContentTemplate="{DataTemplate views:SchoolDirectoryPage}" />
         <ShellContent Title="My subjects" Route="DeanSubjects" ContentTemplate="{DataTemplate views:MySchedulePage}" />
+        <ShellContent Title="Attendance" Route="DeanAttendance" ContentTemplate="{DataTemplate views:UnitAttendancePage}" />
         <ShellContent Title="Profile" Route="DeanProfile" ContentTemplate="{DataTemplate views:ProfilePage}" />
     </TabBar>
 </Shell>

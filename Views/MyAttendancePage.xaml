@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage x:Class="FacultyMonitoring.Views.MyAttendancePage"
+             xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:FacultyMonitoring.Controls"
+             xmlns:vm="clr-namespace:FacultyMonitoring.ViewModels"
+             xmlns:models="clr-namespace:FacultyMonitoring.Models"
+             x:DataType="vm:MyAttendanceViewModel"
+             Title="Attendance">
+    <controls:DraggableScrollView>
+        <VerticalStackLayout Padding="20" Spacing="16">
+            <controls:Banners />
+
+            <!-- Weekly summary -->
+            <Border Style="{StaticResource Card}" Padding="20">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="My attendance" Style="{StaticResource SectionTitle}" />
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                        <Button Text="◀" WidthRequest="48" HeightRequest="40" Style="{StaticResource OutlineButton}" Command="{Binding PreviousWeekCommand}" />
+                        <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                            <Label Text="{Binding WeekLabel}" FontAttributes="Bold" FontSize="14" HorizontalTextAlignment="Center" />
+                            <Label Text="Weekly summary" FontSize="11" TextColor="{StaticResource Gray600}" HorizontalTextAlignment="Center" />
+                        </VerticalStackLayout>
+                        <Button Grid.Column="2" Text="▶" WidthRequest="48" HeightRequest="40" Style="{StaticResource OutlineButton}"
+                                Command="{Binding NextWeekCommand}" IsEnabled="{Binding CanGoNext}" />
+                    </Grid>
+                    <Label Text="{Binding SummaryText}" FontSize="14" TextColor="{StaticResource DeepGreen}" HorizontalTextAlignment="Center" />
+                    <Button Text="Go to this week" HeightRequest="36" FontSize="12" Style="{StaticResource TextButton}" Command="{Binding ThisWeekCommand}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Remark about a record that looks wrong -->
+            <Border Style="{StaticResource Card}" Padding="20" IsVisible="{Binding IsRemarkOpen}">
+                <VerticalStackLayout Spacing="12">
+                    <Label Text="Report a wrong record" Style="{StaticResource SectionTitle}" />
+                    <Label Text="{Binding RemarkTarget}" FontSize="13" TextColor="{StaticResource Gray600}" />
+                    <controls:LabeledEntry Caption="What is wrong?" Placeholder="For example: I was in the room, my class was moved" Text="{Binding RemarkText, Mode=TwoWay}" />
+                    <controls:AttachmentEditor Items="{Binding DraftAttachments}" AttachCommand="{Binding AttachFileCommand}" RemoveCommand="{Binding RemoveAttachmentCommand}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button Text="Send remark" Command="{Binding SendRemarkCommand}" IsEnabled="{Binding IsNotBusy}" />
+                        <Button Grid.Column="1" Text="Cancel" Style="{StaticResource OutlineButton}" Command="{Binding CancelRemarkCommand}" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Records of the week -->
+            <Border Style="{StaticResource Card}" Padding="20">
+                <VerticalStackLayout Spacing="14">
+                    <Label Text="Records" Style="{StaticResource SectionTitle}" />
+                    <Label Text="No attendance record this week." FontSize="14" TextColor="{StaticResource Gray600}" IsVisible="{Binding IsEmpty}" />
+                    <VerticalStackLayout Spacing="16" BindableLayout.ItemsSource="{Binding Rows}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="models:AttendanceRow">
+                                <VerticalStackLayout Spacing="3">
+                                    <Label Text="{Binding Title}" FontAttributes="Bold" FontSize="15" />
+                                    <Label Text="{Binding StatusText}" FontAttributes="Bold" FontSize="13" TextColor="{Binding StatusColor}" />
+                                    <Label Text="{Binding Detail}" FontSize="12" TextColor="{StaticResource Gray600}" />
+                                    <Label Text="{Binding RemarkText}" FontSize="12" TextColor="{StaticResource ForestMid}" IsVisible="{Binding HasRemark}" />
+                                    <controls:AttachmentList Items="{Binding Attachments}" />
+                                    <Button Text="Report a wrong record" HeightRequest="36" FontSize="12" Style="{StaticResource OutlineButton}"
+                                            IsVisible="{Binding CanRemark}"
+                                            Command="{Binding Source={RelativeSource AncestorType={x:Type vm:MyAttendanceViewModel}}, Path=StartRemarkCommand}"
+                                            CommandParameter="{Binding .}" />
+                                </VerticalStackLayout>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+        </VerticalStackLayout>
+    </controls:DraggableScrollView>
+</ContentPage>

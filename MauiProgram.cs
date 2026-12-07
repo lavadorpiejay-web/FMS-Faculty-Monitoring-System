@@ -41,6 +41,10 @@ public static class MauiProgram
         builder.Services.AddSingleton<AttendanceService>();
         builder.Services.AddSingleton<ResignationService>();
         builder.Services.AddSingleton<PhotoService>();
+        builder.Services.AddSingleton<AttachmentService>();
+        builder.Services.AddSingleton<FormRequestService>();
+        builder.Services.AddSingleton<RemarkService>();
+        builder.Services.AddSingleton<AttendanceReportService>();
 
         // Shell
         builder.Services.AddSingleton<AppShell>();
@@ -72,6 +76,9 @@ public static class MauiProgram
         builder.Services.AddTransient<AttendanceLogViewModel>();
         builder.Services.AddTransient<PersonDetailViewModel>();
         builder.Services.AddTransient<MyScheduleViewModel>();
+        builder.Services.AddTransient<MyRequestsViewModel>();
+        builder.Services.AddTransient<MyAttendanceViewModel>();
+        builder.Services.AddTransient<UnitAttendanceViewModel>();
         builder.Services.AddTransient<LoginPage>();
         builder.Services.AddTransient<RegisterPage>();
         builder.Services.AddTransient<DashboardPage>();
@@ -98,6 +105,9 @@ public static class MauiProgram
         builder.Services.AddTransient<AttendanceLogPage>();
         builder.Services.AddTransient<PersonDetailPage>();
         builder.Services.AddTransient<MySchedulePage>();
+        builder.Services.AddTransient<MyRequestsPage>();
+        builder.Services.AddTransient<MyAttendancePage>();
+        builder.Services.AddTransient<UnitAttendancePage>();
 
 #if DEBUG
         builder.Logging.AddDebug();

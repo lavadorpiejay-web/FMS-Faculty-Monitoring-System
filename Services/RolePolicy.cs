@@ -37,7 +37,7 @@ public static class RolePolicy
             "Faculty", "Teaches classes and requests schedule or room changes.",
             "Account and shell verification",
             ReportsTo: "Chairperson", Oversees: "",
-            Allowed: new[] { "View your class schedule", "Request schedule changes (Chairperson approves) and room changes (your Dean approves; for a room on another school's floor, the Dean of that school does)", "Submit a resignation from the Profile page (Chairperson, then Dean, then IMS Personnel make it official)" },
+            Allowed: new[] { "View your class schedule", "Request schedule changes (Chairperson approves) and room changes (your Dean approves; for a room on another school's floor, the Dean of that school does)", "Submit a resignation from the Profile page (Chairperson, then Dean, then IMS Personnel make it official)", "Attendance tab: your own attendance records week by week with a weekly summary (present, late, absent)", "Send a remark, with a letter or photo as evidence, about an attendance record you think is wrong", "Requests tab: send Sick leave, Vacation leave, Official business or Early dismissal requests with dates, affected classes, reason and documents, and follow the Chairperson's approval or rejection remarks" },
             Restricted: new[] { "Attendance checking controls", "Managing other users", "Administrative controls" }),
 
         UserRole.ReadsScholar => new RoleInfo(
@@ -51,21 +51,21 @@ public static class RolePolicy
             "IMS Personnel", "Manages the application and supervises READS.",
             "Infrastructure initialization",
             ReportsTo: "", Oversees: "The application and READS assigned to the IMS Office",
-            Allowed: new[] { "Encode faculty schedules (and give the class to READS from their Work Time) and see room availability", "Apply approved schedule and room changes", "See the Work Time READS entered", "Master schedule, duty, attendance and audit oversight", "Assign READS to a school (never their own)", "Approve new READS accounts", "Make Faculty, Chairperson, Dean and READS resignations official" },
+            Allowed: new[] { "Encode faculty schedules (and give the class to READS from their Work Time) and see room availability", "Apply approved schedule and room changes", "See the Work Time READS entered", "Master schedule, duty, attendance and audit oversight", "Records tab: every attendance record, week by week", "Review Faculty remarks about attendance records and their documents (Home tab) and get a bell notice for remarks and requests", "Assign READS to a school (never their own)", "Approve new READS accounts", "Make Faculty, Chairperson, Dean and READS resignations official" },
             Restricted: new[] { "Active attendance logging", "Managing Faculty, Chairperson and Dean accounts", "Chairperson and Dean controls", "Administrative overrides on academic units" }),
 
         UserRole.Chairperson => new RoleInfo(
             "Chairperson", "Department-level infrastructure views for your academic unit.",
             "System initialization check",
             ReportsTo: "Dean", Oversees: "Faculty",
-            Allowed: new[] { "Approve or decline Faculty schedule change requests", "Approve new Faculty accounts (CRE: its Chairperson is approved by IMS Personnel)", "Read-only list of the Faculty in your department with the subjects each one handles", "See your own schedule (classes you handle yourself)", "Forward or decline the resignation of a Faculty member of your department", "Submit your own resignation from the Profile page (goes straight to the Dean)" },
+            Allowed: new[] { "Approve or decline Faculty schedule change requests", "Approve new Faculty accounts (CRE: its Chairperson is approved by IMS Personnel)", "Read-only list of the Faculty in your department with the subjects each one handles", "See your own schedule (classes you handle yourself)", "Forward or decline the resignation of a Faculty member of your department", "Submit your own resignation from the Profile page (goes straight to the Dean)", "Attendance tab: the attendance records and weekly counts of your department, with Faculty remarks and their documents", "Approve or decline Faculty Sick leave, Vacation leave, Official business and Early dismissal requests with remarks, after reviewing the documents (Home tab)", "Requests tab: send your own leave, official business or early dismissal requests (they go to the Dean)" },
             Restricted: new[] { "Checker-level attendance permissions", "Dean-level controls" }),
 
         _ => new RoleInfo(
             "Dean", "Oversees the departments of your school.",
             "Platform readiness verification",
             ReportsTo: "", Oversees: "Chairpersons and Faculty",
-            Allowed: new[] { "Approve or decline classroom change requests, including other schools asking to use a room on a floor your school owns", "Approve new Chairperson accounts", "Read-only list of the Chairpersons and Faculty in each department of your school", "See the subjects you handle yourself (for example general education or major subjects)", "Forward or decline the resignation of a Chairperson or Faculty member of your school", "Submit your own resignation from the Profile page (goes to IMS Personnel)" },
+            Allowed: new[] { "Approve or decline classroom change requests, including other schools asking to use a room on a floor your school owns", "Approve new Chairperson accounts", "Read-only list of the Chairpersons and Faculty in each department of your school", "See the subjects you handle yourself (for example general education or major subjects)", "Forward or decline the resignation of a Chairperson or Faculty member of your school", "Submit your own resignation from the Profile page (goes to IMS Personnel)", "Attendance tab: the attendance records and weekly counts of your school", "Approve or decline the leave, official business and early dismissal requests forwarded by your Chairpersons, with remarks (Home tab)" },
             Restricted: new[] { "Day-to-day attendance logging" })
     };
 }

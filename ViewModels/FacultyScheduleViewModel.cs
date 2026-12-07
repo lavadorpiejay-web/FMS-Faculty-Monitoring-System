@@ -19,11 +19,31 @@ public partial class FacultyScheduleViewModel : PageViewModelBase
     private Dictionary<string, Classroom> _rooms = new();
     private List<Classroom> _allRooms = new();
 
-    public FacultyScheduleViewModel(ScheduleService schedules, ChangeRequestService requests)
+    private readonly AttachmentDraft _draft;
+
+    public FacultyScheduleViewModel(ScheduleService schedules, ChangeRequestService requests, AttachmentService files)
     {
         _schedules = schedules;
         _requests = requests;
+        _draft = new AttachmentDraft(files);
     }
+
+    public ObservableCollection<AttachmentLink> DraftAttachments => _draft.Items;
+
+    /// <summary>The date the change is needed for.</summary>
+    [ObservableProperty] private DateTime _affectedDate = DateTime.Today;
+
+    [RelayCommand]
+    private async Task AttachFileAsync()
+    {
+        if (IsBusy) return;
+        ClearMessages();
+        var error = await _draft.AddAsync();
+        if (error is not null) ErrorMessage = error;
+    }
+
+    [RelayCommand]
+    private void RemoveAttachment(AttachmentLink? link) => _draft.Remove(link);
 
     public ObservableCollection<ListRow> ScheduleRows { get; } = new();
     public ObservableCollection<ListRow> RequestRows { get; } = new();
@@ -142,7 +162,7 @@ public partial class FacultyScheduleViewModel : PageViewModelBase
                 _ => r.Status.ToString().ToLowerInvariant()
             };
             RequestRows.Add(new ListRow(r.Id, $"{r.ScheduleLabel} - {decided}",
-                $"{(r.Kind == ChangeKind.Room ? "Room" : "Schedule")} change: {r.Summary}\nReason: {r.Reason}" + (r.DeclineReason.Length > 0 ? $"\nDeclined because: {r.DeclineReason}" : ""),
+                $"{(r.Kind == ChangeKind.Room ? "Room" : "Schedule")} change: {r.Summary}\nReason: {r.Reason}" + (r.DecisionRemarks.Length > 0 ? $"\nRemarks: {r.DecisionRemarks}" : "") + (r.DeclineReason.Length > 0 ? $"\nDeclined because: {r.DeclineReason}" : ""),
                 r.DecidedByName.Length > 0 ? $"Decided by {r.DecidedByName}" : ""));
         }
     }
@@ -166,10 +186,12 @@ public partial class FacultyScheduleViewModel : PageViewModelBase
         {
             IsBusy = true;
             var result = await _requests.SubmitAsync(IsRoomChange ? ChangeKind.Room : ChangeKind.Schedule, chosen.Id,
-                NewDay, NewStart, NewEnd, NewSubject, roomId, Reason);
+                NewDay, NewStart, NewEnd, NewSubject, roomId, Reason, ScheduleRules.DateText(AffectedDate), _draft.Names);
             Show(result);
             if (!result.Success) return;
             Reason = "";
+            _draft.Clear(false);
+            AffectedDate = DateTime.Today;
             NewDay = NewStart = NewEnd = NewSubject = ScheduleRules.NoChange;
             NewRoom = null;
             IsRequestOpen = false;   // fold the form away; the success message and "My requests" stay visible

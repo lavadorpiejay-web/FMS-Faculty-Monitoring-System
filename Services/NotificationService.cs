@@ -14,6 +14,7 @@ public sealed class NotificationService
     public const string ForApprover = "approver";   // new request waiting for a Chairperson or Dean
     public const string ForRequester = "requester"; // decision about the Faculty member's own request
     public const string ForAssignment = "assignment"; // IMS assigned (or cleared) a READS Scholar's school
+    public const string ForRemark = "remark";       // a Faculty remark about an attendance record
     public const string ForChecker = "checker";     // a class a READS Scholar checks was moved or changed rooms
 
     private const int MaxEntries = 300;

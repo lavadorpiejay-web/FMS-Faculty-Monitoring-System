@@ -95,6 +95,12 @@ public sealed record ChangeRequest
     public string ProposedClassroomId { get; init; } = "";
     public string Reason { get; init; } = "";
     public string Summary { get; init; } = "";
+    /// <summary>The date the change is needed for, yyyy-MM-dd (empty = not given, older requests).</summary>
+    public string AffectedDate { get; init; } = "";
+    /// <summary>Stored file names of the supporting documents (see AttachmentService).</summary>
+    public List<string> Attachments { get; init; } = new();
+    /// <summary>The Chairperson's or Dean's remarks when they approved or declined (required when declining).</summary>
+    public string DecisionRemarks { get; init; } = "";
     /// <summary>RoomUse only: JSON of the classes waiting for the owner's permission (see RoomUsePlan). Empty for other requests.</summary>
     public string RoomUsePlan { get; init; } = "";
     public ChangeStatus Status { get; init; } = ChangeStatus.Pending;

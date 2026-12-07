@@ -22,9 +22,14 @@ public partial class ApprovalsHomeViewModel : PageViewModelBase
     private readonly ResignationService _resignations;
     private readonly SessionService _session;
     private readonly PhotoService _photos;
+    private readonly FormRequestService _forms;
+    private readonly RemarkService _remarks;
 
-    public ApprovalsHomeViewModel(ApprovalService approvals, ChangeRequestService changes, ResignationService resignations, SessionService session, PhotoService photos)
+    public ApprovalsHomeViewModel(ApprovalService approvals, ChangeRequestService changes, ResignationService resignations, SessionService session,
+        PhotoService photos, FormRequestService forms, RemarkService remarks)
     {
+        _forms = forms;
+        _remarks = remarks;
         _approvals = approvals;
         _changes = changes;
         _resignations = resignations;
@@ -37,7 +42,13 @@ public partial class ApprovalsHomeViewModel : PageViewModelBase
     [ObservableProperty] private bool _photoReviewsEmpty;
 
     public ObservableCollection<PendingApproval> Accounts { get; } = new();
-    public ObservableCollection<ListRow> Requests { get; } = new();
+    public ObservableCollection<RequestRow> Requests { get; } = new();
+    public ObservableCollection<RequestRow> FormRequests { get; } = new();
+    public ObservableCollection<RemarkRow> RemarkReviews { get; } = new();
+    [ObservableProperty] private string _formRequestsHeading = "Leave and other requests";
+    [ObservableProperty] private bool _formRequestsEmpty;
+    [ObservableProperty] private string _remarkReviewsHeading = "Attendance remarks";
+    [ObservableProperty] private bool _remarkReviewsEmpty;
     public ObservableCollection<ListRow> Resignations { get; } = new();
 
     [ObservableProperty] private string _welcome = "";
@@ -98,9 +109,10 @@ public partial class ApprovalsHomeViewModel : PageViewModelBase
             {
                 var by = r.ApproverRole == UserRole.Dean ? "Dean" : "Chairperson";
                 var check = await _changes.GetAvailabilityNoteAsync(r);
-                Requests.Add(new ListRow(r.Id, $"{r.RequesterName}: {r.ScheduleLabel}",
-                    $"{r.Summary}\nApproved by {by} {r.DecidedByName}\n{check}",
-                    r.Kind == ChangeKind.Room ? "Room change" : "Schedule change"));
+                Requests.Add(new RequestRow(r.Id, $"{r.RequesterName}: {r.ScheduleLabel}",
+                    $"{r.Summary}\nReason: {r.Reason}" + (r.AffectedDate.Length > 0 ? $"\nFor: {RemarkService.DateText(r.AffectedDate)}" : "")
+                        + $"\nApproved by {by} {r.DecidedByName}" + (r.DecisionRemarks.Length > 0 ? $" (remarks: {r.DecisionRemarks})" : "") + $"\n{check}",
+                    r.Kind == ChangeKind.Room ? "Room change" : "Schedule change", AttachmentService.Links(r.Attachments)));
             }
             RequestsHeading = Requests.Count == 0 ? "Approved changes" : $"Approved changes ({Requests.Count})";
 
@@ -117,8 +129,9 @@ public partial class ApprovalsHomeViewModel : PageViewModelBase
                 : "Faculty of your department asking to change the day, time or subject of a class. After you approve, IMS Personnel check the availability and give the final approval.";
             RequestsEmptyText = "No requests are waiting for you.";
             foreach (var r in await _changes.GetPendingForMeAsync())
-                Requests.Add(new ListRow(r.Id, $"{r.RequesterName}: {r.ScheduleLabel}", $"{r.Summary}\nReason: {r.Reason}",
-                    $"Sent {r.CreatedUtc.ToLocalTime():MMM d, h:mm tt}"));
+                Requests.Add(new RequestRow(r.Id, $"{r.RequesterName}: {r.ScheduleLabel}",
+                    $"{r.Summary}\nReason: {r.Reason}" + (r.AffectedDate.Length > 0 ? $"\nFor: {RemarkService.DateText(r.AffectedDate)}" : ""),
+                    $"Sent {r.CreatedUtc.ToLocalTime():MMM d, h:mm tt}", AttachmentService.Links(r.Attachments)));
             var name = dean ? "Classroom requests" : "Schedule change requests";
             RequestsHeading = Requests.Count == 0 ? name : $"{name} ({Requests.Count})";
             PendingText = "";
@@ -151,7 +164,21 @@ public partial class ApprovalsHomeViewModel : PageViewModelBase
         PhotoReviewsEmpty = PhotoReviews.Count == 0;
         PhotoReviewsHeading = PhotoReviews.Count == 0 ? "Photos to check" : $"Photos to check ({PhotoReviews.Count})";
 
-        var total = Accounts.Count + Requests.Count + Resignations.Count + PhotoReviews.Count;
+        // ---- Leave, official business and early dismissal requests (Chairperson, Dean)
+        FormRequests.Clear();
+        if (IsApprover)
+            foreach (var row in await _forms.GetPendingRowsForMeAsync()) FormRequests.Add(row);
+        FormRequestsEmpty = FormRequests.Count == 0;
+        FormRequestsHeading = FormRequests.Count == 0 ? "Leave and other requests" : $"Leave and other requests ({FormRequests.Count})";
+
+        // ---- Attendance remarks from Faculty (IMS Personnel review them and the documents)
+        RemarkReviews.Clear();
+        if (IsIms)
+            foreach (var row in await _remarks.GetPendingForImsAsync()) RemarkReviews.Add(row);
+        RemarkReviewsEmpty = RemarkReviews.Count == 0;
+        RemarkReviewsHeading = RemarkReviews.Count == 0 ? "Attendance remarks" : $"Attendance remarks ({RemarkReviews.Count})";
+
+        var total = Accounts.Count + Requests.Count + Resignations.Count + PhotoReviews.Count + FormRequests.Count + RemarkReviews.Count;
         Summary = total == 0 ? "Nothing is waiting for you."
             : total == 1 ? "1 item is waiting for you." : $"{total} items are waiting for you.";
     }
@@ -257,27 +284,85 @@ public partial class ApprovalsHomeViewModel : PageViewModelBase
         finally { IsBusy = false; }
     }
 
+    // ------------------------------------------------------------- Leave, official business, early dismissal
+
+    [RelayCommand]
+    private async Task ApproveFormRequestAsync(RequestRow? row)
+    {
+        if (row is null || IsBusy) return;
+        var remarks = await Shell.Current.DisplayPromptAsync("Approve request", $"Remarks for {row.Title} (optional):", "Approve", "Cancel", "Remarks", 300);
+        if (remarks is null) return;   // cancelled
+        await DecideFormRequestAsync(row, true, remarks);
+    }
+
+    [RelayCommand]
+    private async Task DeclineFormRequestAsync(RequestRow? row)
+    {
+        if (row is null || IsBusy) return;
+        var remarks = await Shell.Current.DisplayPromptAsync("Decline request", $"Why are you declining {row.Title}? They will see your remarks.", "Decline", "Cancel", "Remarks", 300);
+        if (remarks is null) return;   // cancelled
+        await DecideFormRequestAsync(row, false, remarks);
+    }
+
+    private async Task DecideFormRequestAsync(RequestRow row, bool approve, string remarks)
+    {
+        try
+        {
+            IsBusy = true;
+            ClearMessages();
+            Show(await _forms.DecideAsync(row.Id, approve, remarks));
+            await RefreshAsync();
+        }
+        finally { IsBusy = false; }
+    }
+
+    // ------------------------------------------------------------- Attendance remarks (IMS Personnel)
+
+    [RelayCommand]
+    private async Task ReviewRemarkAsync(RemarkRow? row)
+    {
+        if (row is null || IsBusy) return;
+        var response = await Shell.Current.DisplayPromptAsync("Mark remark as reviewed",
+            $"Your response to {row.Title} (optional). The person will see it.", "Reviewed", "Cancel", "Response", 300);
+        if (response is null) return;   // cancelled
+        try
+        {
+            IsBusy = true;
+            ClearMessages();
+            Show(await _remarks.ReviewAsync(row.Id, response));
+            await RefreshAsync();
+        }
+        finally { IsBusy = false; }
+    }
+
     // ------------------------------------------------------------- Requests
 
     [RelayCommand]
-    private Task ApproveRequestAsync(ListRow? row) => DecideRequestAsync(row, true);
-
-    [RelayCommand]
-    private async Task DeclineRequestAsync(ListRow? row)
+    private async Task ApproveRequestAsync(RequestRow? row)
     {
         if (row is null) return;
-        var yes = await Shell.Current.DisplayAlertAsync("Decline request", $"Decline the request of {row.Title}?", "Decline", "Cancel");
-        if (yes) await DecideRequestAsync(row, false);
+        var remarks = await Shell.Current.DisplayPromptAsync("Approve request", $"Remarks for {row.Title} (optional):", "Approve", "Cancel", "Remarks", 300);
+        if (remarks is null) return;   // cancelled
+        await DecideRequestAsync(row, true, remarks);
     }
 
-    private async Task DecideRequestAsync(ListRow? row, bool approve)
+    [RelayCommand]
+    private async Task DeclineRequestAsync(RequestRow? row)
+    {
+        if (row is null) return;
+        var remarks = await Shell.Current.DisplayPromptAsync("Decline request", $"Why are you declining {row.Title}? They will see your remarks.", "Decline", "Cancel", "Remarks", 300);
+        if (remarks is null) return;   // cancelled
+        await DecideRequestAsync(row, false, remarks);
+    }
+
+    private async Task DecideRequestAsync(RequestRow? row, bool approve, string remarks)
     {
         if (row is null || IsBusy) return;
         try
         {
             IsBusy = true;
             ClearMessages();
-            Show(await _changes.DecideAsync(row.Id, approve));
+            Show(await _changes.DecideAsync(row.Id, approve, remarks));
             await RefreshAsync();
         }
         finally { IsBusy = false; }
@@ -285,7 +370,7 @@ public partial class ApprovalsHomeViewModel : PageViewModelBase
 
     /// <summary>IMS Personnel: decline an approved change (for example the room is not available).</summary>
     [RelayCommand]
-    private async Task ImsDeclineAsync(ListRow? row)
+    private async Task ImsDeclineAsync(RequestRow? row)
     {
         if (row is null || IsBusy) return;
         var reason = await Shell.Current.DisplayPromptAsync("Decline request", $"Why are you declining {row.Title}? The Faculty member will see this reason. Nothing will be changed in the schedule.",
@@ -303,7 +388,7 @@ public partial class ApprovalsHomeViewModel : PageViewModelBase
 
     /// <summary>IMS Personnel: give the final approval and apply an approved change to the master schedule.</summary>
     [RelayCommand]
-    private async Task ApplyChangeAsync(ListRow? row)
+    private async Task ApplyChangeAsync(RequestRow? row)
     {
         if (row is null || IsBusy) return;
         try

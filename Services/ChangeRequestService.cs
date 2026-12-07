@@ -149,12 +149,16 @@ public sealed class ChangeRequestService
     }
 
     public async Task<OperationResult> SubmitAsync(ChangeKind kind, string scheduleId, string? newDay, string? newStart,
-        string? newEnd, string? newSubjectCode, string? newClassroomId, string reason)
+        string? newEnd, string? newSubjectCode, string? newClassroomId, string reason,
+        string affectedDate = "", IReadOnlyList<string>? attachments = null)
     {
         var me = _session.CurrentUser;
         if (me is null || me.Role != UserRole.Faculty) return Fail("Only Faculty can submit change requests.");
         reason = reason.Trim();
         if (reason.Length == 0) return Fail("Give a short reason for the request.");
+        if (affectedDate.Length > 0 && string.CompareOrdinal(affectedDate, ScheduleRules.DateText(DateTime.Today)) < 0)
+            return Fail("The date the change is needed for cannot be in the past.");
+        if ((attachments?.Count ?? 0) > AttachmentService.MaxPerItem) return Fail($"Attach at most {AttachmentService.MaxPerItem} documents.");
 
         await _storage.InitializeAsync();
         var schedules = await _storage.LoadAsync<ClassSchedule>(JsonStorageService.SchedulesFile);
@@ -238,6 +242,7 @@ public sealed class ChangeRequestService
         {
             Id = ScheduleRules.NewId("C"), ScheduleId = s.Id, ScheduleLabel = ScheduleRules.ScheduleLabel(s),
             RequesterUserId = me.Id, RequesterName = me.FullName, Reason = reason,
+            AffectedDate = affectedDate, Attachments = attachments?.ToList() ?? new List<string>(),
             Status = ChangeStatus.Pending, CreatedUtc = DateTime.UtcNow
         };
         requests.Add(request);
@@ -253,6 +258,8 @@ public sealed class ChangeRequestService
             Category = NotificationService.ForApprover, RequestId = request.Id,
             Title = $"{(kind == ChangeKind.Room ? "Room" : "Schedule")} change request from {me.FullName}",
             Message = $"{request.ScheduleLabel}\n{request.Summary}\nReason: {reason}"
+                + (affectedDate.Length > 0 ? $"\nFor {affectedDate}" : "")
+                + (request.Attachments.Count > 0 ? $"\n{request.Attachments.Count} document(s) attached." : "")
         });
 
         var who = request.ApproverRole == UserRole.Chairperson ? "your Chairperson"
@@ -278,20 +285,23 @@ public sealed class ChangeRequestService
         return pending.Where(r => r.Status == ChangeStatus.Pending).OrderBy(r => r.CreatedUtc).ToList();
     }
 
-    public async Task<OperationResult> DecideAsync(string requestId, bool approve)
+    public async Task<OperationResult> DecideAsync(string requestId, bool approve, string? remarks = null)
     {
         var me = _session.CurrentUser;
         if (me is null) return Fail("Sign in again.");
+        remarks = (remarks ?? "").Trim();
+        if (!approve && remarks.Length == 0) return Fail("Write the remarks, so the Faculty member knows why it was declined.");
+        if (remarks.Length > 300) return Fail("Keep the remarks under 300 characters.");
         var allowed = await GetPendingForMeAsync();
         if (!allowed.Any(r => r.Id == requestId)) return Fail("That request is not waiting for you.");
 
         var all = await LoadAsync();
         var i = all.FindIndex(r => r.Id == requestId);
-        if (all[i].Kind == ChangeKind.RoomUse) return await DecideRoomUseAsync(all, i, me, approve);
+        if (all[i].Kind == ChangeKind.RoomUse) return await DecideRoomUseAsync(all, i, me, approve, remarks);
         all[i] = all[i] with
         {
             Status = approve ? ChangeStatus.Approved : ChangeStatus.Declined,
-            DecidedUtc = DateTime.UtcNow, DecidedByName = me.FullName
+            DecidedUtc = DateTime.UtcNow, DecidedByName = me.FullName, DecisionRemarks = remarks
         };
         await _storage.SaveAsync(JsonStorageService.RequestsFile, all);
         await _audit.LogAsync(approve ? "Change approved" : "Change declined", $"{all[i].RequesterName}: {all[i].ScheduleLabel}. {all[i].Summary}");
@@ -303,7 +313,8 @@ public sealed class ChangeRequestService
         {
             RecipientUserId = all[i].RequesterUserId, Category = NotificationService.ForRequester, RequestId = requestId,
             Title = approve ? $"Your request was approved by the {approverTitle}" : $"Your request was declined by the {approverTitle}",
-            Message = $"{all[i].ScheduleLabel}\n{all[i].Summary}" + (approve ? "\nIMS Personnel will check the availability and apply it." : "")
+            Message = $"{all[i].ScheduleLabel}\n{all[i].Summary}" + (remarks.Length > 0 ? $"\nRemarks: {remarks}" : "")
+                + (approve ? "\nIMS Personnel will check the availability and apply it." : "")
         });
 
         return new OperationResult(true, approve
@@ -312,7 +323,7 @@ public sealed class ChangeRequestService
     }
 
     /// <summary>The owner's Dean decides a RoomUse request. Approving saves the classes IMS encoded (and gives their READS); declining saves nothing.</summary>
-    private async Task<OperationResult> DecideRoomUseAsync(List<ChangeRequest> all, int i, UserAccount me, bool approve)
+    private async Task<OperationResult> DecideRoomUseAsync(List<ChangeRequest> all, int i, UserAccount me, bool approve, string remarks)
     {
         var request = all[i];
         var message = "";
@@ -328,7 +339,7 @@ public sealed class ChangeRequestService
         all[i] = request with
         {
             Status = approve ? ChangeStatus.Applied : ChangeStatus.Declined,
-            DecidedUtc = DateTime.UtcNow, DecidedByName = me.FullName,
+            DecidedUtc = DateTime.UtcNow, DecidedByName = me.FullName, DecisionRemarks = remarks,
             AppliedUtc = approve ? DateTime.UtcNow : null, AppliedByName = approve ? me.FullName : ""
         };
         await _storage.SaveAsync(JsonStorageService.RequestsFile, all);
@@ -338,7 +349,8 @@ public sealed class ChangeRequestService
         {
             RecipientUserId = request.RequesterUserId, Category = NotificationService.ForRequester, RequestId = request.Id,
             Title = approve ? $"The Dean of the {me.School} allowed the room" : $"The Dean of the {me.School} declined the room",
-            Message = $"{request.Summary}\n" + (approve ? message : "The class was not saved. Choose another room on the Schedules page.")
+            Message = $"{request.Summary}\n" + (remarks.Length > 0 ? $"Remarks: {remarks}\n" : "")
+                + (approve ? message : "The class was not saved. Choose another room on the Schedules page.")
         });
         return new OperationResult(true, approve ? "Permission granted. " + message : "Declined. The class was not saved and IMS Personnel were told.");
     }

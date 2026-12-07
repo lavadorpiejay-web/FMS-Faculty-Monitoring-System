@@ -57,11 +57,12 @@
                            IsVisible="{Binding RequestsEmpty}" />
                     <VerticalStackLayout Spacing="14" BindableLayout.ItemsSource="{Binding Requests}">
                         <BindableLayout.ItemTemplate>
-                            <DataTemplate x:DataType="models:ListRow">
+                            <DataTemplate x:DataType="models:RequestRow">
                                 <VerticalStackLayout Spacing="3">
                                     <Label Text="{Binding Title}" FontAttributes="Bold" FontSize="15" />
                                     <Label Text="{Binding Detail}" FontSize="12" TextColor="{StaticResource Gray600}" />
                                     <Label Text="{Binding Extra}" FontSize="12" TextColor="{StaticResource ForestMid}" />
+                                    <controls:AttachmentList Items="{Binding Attachments}" />
                                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8"
                                           IsVisible="{Binding Source={RelativeSource AncestorType={x:Type vm:ApprovalsHomeViewModel}}, Path=IsApprover}">
                                         <Button Text="Approve" HeightRequest="40" FontSize="13"
@@ -80,6 +81,61 @@
                                                 Command="{Binding Source={RelativeSource AncestorType={x:Type vm:ApprovalsHomeViewModel}}, Path=ImsDeclineCommand}"
                                                 CommandParameter="{Binding .}" />
                                     </Grid>
+                                </VerticalStackLayout>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Leave, official business and early dismissal requests (Chairperson, Dean) -->
+            <Border Style="{StaticResource Card}" Padding="20" IsVisible="{Binding IsApprover}">
+                <VerticalStackLayout Spacing="12">
+                    <Label Text="{Binding FormRequestsHeading}" Style="{StaticResource SectionTitle}" />
+                    <Label Text="Sick leave, vacation leave, official business and early dismissal requests. Open the documents, then approve or decline with remarks (remarks are required when you decline)."
+                           FontSize="12" TextColor="{StaticResource Gray600}" />
+                    <Label Text="No request is waiting for you." FontSize="14" TextColor="{StaticResource Gray600}" IsVisible="{Binding FormRequestsEmpty}" />
+                    <VerticalStackLayout Spacing="14" BindableLayout.ItemsSource="{Binding FormRequests}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="models:RequestRow">
+                                <VerticalStackLayout Spacing="3">
+                                    <Label Text="{Binding Title}" FontAttributes="Bold" FontSize="15" />
+                                    <Label Text="{Binding Detail}" FontSize="12" TextColor="{StaticResource Gray600}" />
+                                    <Label Text="{Binding Extra}" FontSize="12" TextColor="{StaticResource ForestMid}" />
+                                    <controls:AttachmentList Items="{Binding Attachments}" />
+                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                        <Button Text="Approve" HeightRequest="40" FontSize="13"
+                                                Command="{Binding Source={RelativeSource AncestorType={x:Type vm:ApprovalsHomeViewModel}}, Path=ApproveFormRequestCommand}"
+                                                CommandParameter="{Binding .}" />
+                                        <Button Grid.Column="1" Text="Decline" HeightRequest="40" FontSize="13" Style="{StaticResource OutlineButton}"
+                                                Command="{Binding Source={RelativeSource AncestorType={x:Type vm:ApprovalsHomeViewModel}}, Path=DeclineFormRequestCommand}"
+                                                CommandParameter="{Binding .}" />
+                                    </Grid>
+                                </VerticalStackLayout>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Attendance remarks from Faculty (IMS Personnel) -->
+            <Border Style="{StaticResource Card}" Padding="20" IsVisible="{Binding IsIms}">
+                <VerticalStackLayout Spacing="12">
+                    <Label Text="{Binding RemarkReviewsHeading}" Style="{StaticResource SectionTitle}" />
+                    <Label Text="Faculty remarks about attendance records they think are wrong. Read the remark and open the documents they attached, then mark it as reviewed with a response. Every record is on the Records tab."
+                           FontSize="12" TextColor="{StaticResource Gray600}" />
+                    <Label Text="No remark is waiting for a review." FontSize="14" TextColor="{StaticResource Gray600}" IsVisible="{Binding RemarkReviewsEmpty}" />
+                    <VerticalStackLayout Spacing="14" BindableLayout.ItemsSource="{Binding RemarkReviews}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="models:RemarkRow">
+                                <VerticalStackLayout Spacing="3">
+                                    <Label Text="{Binding Title}" FontAttributes="Bold" FontSize="15" />
+                                    <Label Text="{Binding Detail}" FontSize="12" TextColor="{StaticResource Gray600}" />
+                                    <Label Text="{Binding Extra}" FontSize="12" TextColor="{StaticResource ForestMid}" />
+                                    <controls:AttachmentList Items="{Binding Attachments}" />
+                                    <Button Text="Mark as reviewed" HeightRequest="40" FontSize="13"
+                                            Command="{Binding Source={RelativeSource AncestorType={x:Type vm:ApprovalsHomeViewModel}}, Path=ReviewRemarkCommand}"
+                                            CommandParameter="{Binding .}" />
                                 </VerticalStackLayout>
                             </DataTemplate>
                         </BindableLayout.ItemTemplate>

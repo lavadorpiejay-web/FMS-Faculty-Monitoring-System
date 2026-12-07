@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage x:Class="FacultyMonitoring.Views.UnitAttendancePage"
+             xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:FacultyMonitoring.Controls"
+             xmlns:vm="clr-namespace:FacultyMonitoring.ViewModels"
+             xmlns:models="clr-namespace:FacultyMonitoring.Models"
+             x:DataType="vm:UnitAttendanceViewModel"
+             Title="Attendance">
+    <controls:DraggableScrollView>
+        <VerticalStackLayout Padding="20" Spacing="16">
+            <controls:Banners />
+
+            <Border Style="{StaticResource Card}" Padding="20">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="{Binding Heading}" Style="{StaticResource SectionTitle}" />
+                    <Label Text="{Binding Explanation}" FontSize="12" TextColor="{StaticResource Gray600}" />
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                        <Button Text="◀" WidthRequest="48" HeightRequest="40" Style="{StaticResource OutlineButton}" Command="{Binding PreviousWeekCommand}" />
+                        <Label Grid.Column="1" Text="{Binding WeekLabel}" FontAttributes="Bold" FontSize="14" HorizontalTextAlignment="Center" VerticalOptions="Center" />
+                        <Button Grid.Column="2" Text="▶" WidthRequest="48" HeightRequest="40" Style="{StaticResource OutlineButton}"
+                                Command="{Binding NextWeekCommand}" IsEnabled="{Binding CanGoNext}" />
+                    </Grid>
+                    <Label Text="{Binding SummaryText}" FontSize="14" TextColor="{StaticResource DeepGreen}" HorizontalTextAlignment="Center" />
+                    <Button Text="Go to this week" HeightRequest="36" FontSize="12" Style="{StaticResource TextButton}" Command="{Binding ThisWeekCommand}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Padding="20">
+                <VerticalStackLayout Spacing="12">
+                    <Label Text="Per person" Style="{StaticResource SectionTitle}" />
+                    <Label Text="No attendance record this week." FontSize="14" TextColor="{StaticResource Gray600}" IsVisible="{Binding IsEmpty}" />
+                    <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding People}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="models:PersonWeekRow">
+                                <VerticalStackLayout Spacing="1">
+                                    <Label Text="{Binding Name}" FontAttributes="Bold" FontSize="14" />
+                                    <Label Text="{Binding RoleText}" FontSize="11" TextColor="{StaticResource Gray600}" />
+                                    <Label Text="{Binding Counts}" FontSize="12" TextColor="{StaticResource ForestMid}" />
+                                </VerticalStackLayout>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Padding="20">
+                <VerticalStackLayout Spacing="14">
+                    <Label Text="Records" Style="{StaticResource SectionTitle}" />
+                    <VerticalStackLayout Spacing="16" BindableLayout.ItemsSource="{Binding Rows}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="models:AttendanceRow">
+                                <VerticalStackLayout Spacing="3">
+                                    <Label Text="{Binding Title}" FontAttributes="Bold" FontSize="14" />
+                                    <Label Text="{Binding StatusText}" FontAttributes="Bold" FontSize="13" TextColor="{Binding StatusColor}" />
+                                    <Label Text="{Binding Detail}" FontSize="12" TextColor="{StaticResource Gray600}" />
+                                    <Label Text="{Binding RemarkText}" FontSize="12" TextColor="{StaticResource ForestMid}" IsVisible="{Binding HasRemark}" />
+                                    <controls:AttachmentList Items="{Binding Attachments}" />
+                                </VerticalStackLayout>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+        </VerticalStackLayout>
+    </controls:DraggableScrollView>
+</ContentPage>

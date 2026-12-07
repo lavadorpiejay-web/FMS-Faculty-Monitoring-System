@@ -40,24 +40,31 @@ public partial class RequestsViewModel : PageViewModelBase
     }
 
     [RelayCommand]
-    private Task ApproveAsync(ListRow? row) => DecideAsync(row, true);
+    private async Task ApproveAsync(ListRow? row)
+    {
+        if (row is null) return;
+        var remarks = await Shell.Current.DisplayPromptAsync("Approve request", $"Remarks for {row.Title} (optional):", "Approve", "Cancel", "Remarks", 300);
+        if (remarks is null) return;   // cancelled
+        await DecideAsync(row, true, remarks);
+    }
 
     [RelayCommand]
     private async Task DeclineAsync(ListRow? row)
     {
         if (row is null) return;
-        var yes = await Shell.Current.DisplayAlertAsync("Decline request", $"Decline the request of {row.Title}?", "Decline", "Cancel");
-        if (yes) await DecideAsync(row, false);
+        var remarks = await Shell.Current.DisplayPromptAsync("Decline request", $"Why are you declining {row.Title}? They will see your remarks.", "Decline", "Cancel", "Remarks", 300);
+        if (remarks is null) return;   // cancelled
+        await DecideAsync(row, false, remarks);
     }
 
-    private async Task DecideAsync(ListRow? row, bool approve)
+    private async Task DecideAsync(ListRow? row, bool approve, string remarks)
     {
         if (row is null || IsBusy) return;
         try
         {
             IsBusy = true;
             ClearMessages();
-            Show(await _service.DecideAsync(row.Id, approve));
+            Show(await _service.DecideAsync(row.Id, approve, remarks));
             await LoadAsync();
         }
         finally { IsBusy = false; }

@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage x:Class="FacultyMonitoring.Views.MyRequestsPage"
+             xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:FacultyMonitoring.Controls"
+             xmlns:vm="clr-namespace:FacultyMonitoring.ViewModels"
+             xmlns:models="clr-namespace:FacultyMonitoring.Models"
+             x:DataType="vm:MyRequestsViewModel"
+             Title="Requests">
+    <controls:DraggableScrollView>
+        <VerticalStackLayout Padding="20" Spacing="16">
+            <controls:Banners />
+
+            <Border Style="{StaticResource Card}" Padding="20">
+                <VerticalStackLayout Spacing="12">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                        <Label Grid.Column="0" Text="{Binding FormArrow}" FontSize="12" TextColor="{StaticResource ForestMid}" VerticalOptions="Center" />
+                        <Label Grid.Column="1" Text="New request" Style="{StaticResource SectionTitle}" />
+                        <Grid.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding ToggleFormCommand}" />
+                        </Grid.GestureRecognizers>
+                    </Grid>
+                    <Label Text="Sick leave, vacation leave, official business or early dismissal. Tap to show the form." FontSize="12"
+                           TextColor="{StaticResource Gray600}" IsVisible="{Binding IsFormClosed}" />
+                    <VerticalStackLayout Spacing="12" IsVisible="{Binding IsFormOpen}">
+                        <Label Text="{Binding RouteText}" FontSize="13" TextColor="{StaticResource Gray600}" />
+                        <Label Text="To change the day, time or room of a class, use the Request a change form on the Schedule tab. Those requests are listed below too."
+                               FontSize="12" TextColor="{StaticResource Gray600}" IsVisible="{Binding IsFaculty}" />
+                        <controls:LabeledPicker Caption="Type of request" Title="Choose type" ItemsSource="{Binding Kinds}" SelectedItem="{Binding SelectedKind, Mode=TwoWay}" />
+                        <controls:DateField Caption="{Binding FromCaption}" Value="{Binding FromDate, Mode=TwoWay}" />
+                        <controls:DateField Caption="Last day" Value="{Binding ToDate, Mode=TwoWay}" IsVisible="{Binding IsMultiDay}" />
+                        <controls:LabeledPicker Caption="Time you need to leave" Title="Choose time" ItemsSource="{Binding TimeChoices}"
+                                                SelectedItem="{Binding DismissTime, Mode=TwoWay}" IsVisible="{Binding IsEarlyDismissal}" />
+
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="Classes affected" FontSize="13" FontFamily="OpenSansSemibold" TextColor="{StaticResource DeepGreen}" />
+                            <Label Text="Tick the classes this request affects. Leave all unticked for every class on those dates." FontSize="12"
+                                   TextColor="{StaticResource Gray600}" />
+                            <Label Text="You have no classes encoded yet." FontSize="12" TextColor="{StaticResource Gray600}" IsVisible="{Binding HasNoClasses}" />
+                            <VerticalStackLayout Spacing="0" BindableLayout.ItemsSource="{Binding Classes}">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ClassChoice">
+                                        <HorizontalStackLayout Spacing="6">
+                                            <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" VerticalOptions="Center" />
+                                            <Label Text="{Binding Label}" FontSize="14" VerticalOptions="Center" />
+                                        </HorizontalStackLayout>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
+
+                        <controls:LabeledEntry Caption="Reason" Placeholder="Why do you need it?" Text="{Binding Reason, Mode=TwoWay}" />
+                        <controls:AttachmentEditor Items="{Binding DraftAttachments}" AttachCommand="{Binding AttachFileCommand}" RemoveCommand="{Binding RemoveAttachmentCommand}" />
+                        <Button Text="Send request" Command="{Binding SubmitCommand}" IsEnabled="{Binding IsNotBusy}" />
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Padding="20">
+                <VerticalStackLayout Spacing="12">
+                    <Label Text="My requests" Style="{StaticResource SectionTitle}" />
+                    <Label Text="You have not sent any request yet." FontSize="14" TextColor="{StaticResource Gray600}" IsVisible="{Binding IsEmpty}" />
+                    <VerticalStackLayout Spacing="16" BindableLayout.ItemsSource="{Binding Rows}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="models:RequestRow">
+                                <VerticalStackLayout Spacing="3">
+                                    <Label Text="{Binding Title}" FontAttributes="Bold" FontSize="15" />
+                                    <Label Text="{Binding Detail}" FontSize="12" TextColor="{StaticResource Gray600}" />
+                                    <Label Text="{Binding Extra}" FontSize="12" TextColor="{StaticResource ForestMid}" />
+                                    <controls:AttachmentList Items="{Binding Attachments}" />
+                                    <Button Text="Withdraw" HeightRequest="36" FontSize="12" Style="{StaticResource OutlineButton}"
+                                            IsVisible="{Binding CanWithdraw}"
+                                            Command="{Binding Source={RelativeSource AncestorType={x:Type vm:MyRequestsViewModel}}, Path=WithdrawCommand}"
+                                            CommandParameter="{Binding .}" />
+                                </VerticalStackLayout>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+        </VerticalStackLayout>
+    </controls:DraggableScrollView>
+</ContentPage>

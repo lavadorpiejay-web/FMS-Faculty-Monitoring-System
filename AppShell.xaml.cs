@@ -8,9 +8,11 @@ public partial class AppShell : Shell
     private readonly SessionService _session;
     private readonly NotificationService _notifications;
     private readonly LocalAlertService _alerts;
+    private readonly AttendanceReportService _reports;
 
-    public AppShell(SessionService session, NotificationService notifications, LocalAlertService alerts)
+    public AppShell(SessionService session, NotificationService notifications, LocalAlertService alerts, AttendanceReportService reports)
     {
+        _reports = reports;
         InitializeComponent();
         _session = session;
         _notifications = notifications;
@@ -47,6 +49,8 @@ public partial class AppShell : Shell
         TabsFor(role).IsVisible = true;               // show only this role's area
         await GoToAsync(RolePolicy.HomeRoute(role));
         LoginItem.IsVisible = false;
+        try { await _reports.EnsureWeeklyNoticeAsync(); }   // last week's attendance summary, once per week
+        catch (Exception) { /* a missing summary must never stop the sign-in */ }
         _ = _alerts.SyncAsync();                      // phone reminders and any new-notification alert
     }
 
