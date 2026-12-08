@@ -18,7 +18,12 @@ public class DateField : VerticalStackLayout
     {
         Spacing = 4;
         _caption = new Label { FontSize = 13, FontFamily = "OpenSansSemibold", TextColor = Color.FromArgb("#0B4D2C") };
-        _picker = new DatePicker { Format = "ddd, MMM d, yyyy" };
+        // Explicit colours and height, like LabeledPicker: without a TextColor the picked date was invisible (platform default is white in dark mode).
+        _picker = new DatePicker
+        {
+            Format = "ddd, MMM d, yyyy", TextColor = Color.FromArgb("#16221B"), BackgroundColor = Colors.Transparent,
+            FontSize = 15, HeightRequest = 48
+        };
         _picker.Date = DateTime.Today;
         // Convert.ToDateTime copes with DateTime and DateTime? alike (the picker's property type differs between MAUI versions).
         _picker.DateSelected += (_, e) =>

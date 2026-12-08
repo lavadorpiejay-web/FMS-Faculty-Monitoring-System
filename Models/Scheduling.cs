@@ -227,7 +227,7 @@ public sealed record AppNotification
 }
 
 /// <summary>One line of the Notifications page.</summary>
-public sealed record NotificationRow(string Id, string Title, string Message, string TimeText, bool IsUnread)
+public sealed record NotificationRow(string Id, string Title, string Message, string TimeText, bool IsUnread, string Route = "")
 {
     public bool IsRead => !IsUnread;
     public Microsoft.Maui.Graphics.Color BackgroundColor =>

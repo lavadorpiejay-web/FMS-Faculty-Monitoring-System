@@ -8,7 +8,7 @@ namespace FacultyMonitoring.Services;
 ///   Faculty      : the Chairperson of the department approves or declines (the Dean when the department has no Chairperson).
 ///   Chairperson  : forwarded automatically to the Dean of the school.
 ///   Dean         : IMS Personnel approve or decline.
-/// The approver gives remarks (required when declining). IMS Personnel also get a bell notice when a Faculty or Chairperson request is sent and decided.
+/// The approver gives remarks (required when declining). IMS Personnel get a bell notice only when a Faculty or Chairperson request is APPROVED.
 /// The approver's school and department always come from the signed-in account, never from the screen.
 /// </summary>
 public sealed class FormRequestService
@@ -171,11 +171,7 @@ public sealed class FormRequestService
                 RecipientDepartment = stage == FormStage.WaitingChairperson ? me.Department : "",
                 Category = NotificationService.ForApprover, RequestId = request.Id, Title = title, Message = message
             });
-            await _notifications.NotifyAsync(new AppNotification
-            {
-                RecipientRole = UserRole.ImsPersonnel, Category = NotificationService.ForIms, RequestId = request.Id,
-                Title = title, Message = message
-            });
+            // IMS Personnel are told only once the request is APPROVED (see DecideAsync), not when it is sent.
         }
 
         return new OperationResult(true, stage switch
@@ -250,7 +246,7 @@ public sealed class FormRequestService
             Title = $"Your {KindText(r.Kind).ToLowerInvariant()} request was {word} by " + (me.Role == UserRole.ImsPersonnel ? role : $"the {role}"),
             Message = DatesText(r) + (remarks.Length > 0 ? $"\nRemarks: {remarks}" : "")
         });
-        if (me.Role != UserRole.ImsPersonnel)
+        if (approve && me.Role != UserRole.ImsPersonnel)   // IMS Personnel hear about approved requests only
             await _notifications.NotifyAsync(new AppNotification
             {
                 RecipientRole = UserRole.ImsPersonnel, Category = NotificationService.ForIms, RequestId = requestId,

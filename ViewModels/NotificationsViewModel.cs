@@ -6,11 +6,17 @@ using FacultyMonitoring.Services;
 
 namespace FacultyMonitoring.ViewModels;
 
-/// <summary>The page the bell opens: the signed-in person's notifications, newest first. Tap one to mark it read.</summary>
+/// <summary>The page the bell opens: the signed-in person's notifications, newest first. Tap one to mark it read and go to the page it is about.</summary>
 public partial class NotificationsViewModel : ObservableObject
 {
     private readonly NotificationService _notifications;
-    public NotificationsViewModel(NotificationService notifications) => _notifications = notifications;
+    private readonly SessionService _session;
+
+    public NotificationsViewModel(NotificationService notifications, SessionService session)
+    {
+        _notifications = notifications;
+        _session = session;
+    }
 
     public ObservableCollection<NotificationRow> Items { get; } = new();
 
@@ -22,7 +28,10 @@ public partial class NotificationsViewModel : ObservableObject
     {
         var list = await _notifications.GetMineAsync();
         Items.Clear();
-        foreach (var n in list) Items.Add(new NotificationRow(n.Id, n.Title, n.Message, TimeText(n.CreatedUtc), !n.IsRead));
+        var role = _session.Role;
+        foreach (var n in list)
+            Items.Add(new NotificationRow(n.Id, n.Title, n.Message, TimeText(n.CreatedUtc), !n.IsRead,
+                role is null ? "" : NotificationRoutes.For(role.Value, n)));
         var unread = list.Count(n => !n.IsRead);
         IsEmpty = list.Count == 0;
         HasUnread = unread > 0;
@@ -32,8 +41,13 @@ public partial class NotificationsViewModel : ObservableObject
     [RelayCommand]
     private async Task OpenAsync(NotificationRow? row)
     {
-        if (row is null || !row.IsUnread) return;
-        await _notifications.MarkReadAsync(row.Id);
+        if (row is null) return;
+        if (row.IsUnread) await _notifications.MarkReadAsync(row.Id);
+        if (row.Route.Length > 0)
+        {
+            try { await Shell.Current.GoToAsync(row.Route); return; }
+            catch (Exception) { /* a route that is not available leaves the person on this page */ }
+        }
         await LoadAsync();
     }
 

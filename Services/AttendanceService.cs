@@ -164,8 +164,6 @@ public sealed class AttendanceService
 
             var title = $"{ScheduleRules.RoomLabel(room)} | {s.SubjectCode} {ScheduleRules.Range(s.Start, s.End)}";
             var detail = $"{s.SubjectTitle} | Scheduled: {s.FacultyName}";
-            if (AttendanceExcuses.Find(approvedRequests, s.FacultyUserId, s.Id, dateText, s.End) is { } leave)
-                detail += $" | Approved {FormRequestService.KindText(leave.Kind).ToLowerInvariant()}: {s.FacultyName} may be away and is excused if absent";
 
             var part = assigned[s.Id];
             var doesStart = part.DoesStart;
@@ -209,6 +207,8 @@ public sealed class AttendanceService
             }
             var teacher = people.FirstOrDefault(u => u.Id == s.FacultyUserId);
             var roleText = teacher?.Role switch { UserRole.Chairperson => "Chairperson", UserRole.Dean => "Dean", _ => "Faculty" };
+            if (AttendanceExcuses.Find(approvedRequests, s.FacultyUserId, s.Id, dateText, s.End) is { } leave)
+                state = $"APPROVED {FormRequestService.KindText(leave.Kind).ToUpperInvariant()} today: {s.FacultyName} is excused if absent. " + state;
             var row = new MonitorRow(s.Id, title, detail, state, stage > 0, stage)
             {
                 Room = ScheduleRules.RoomLabel(room), Time = ScheduleRules.Range(s.Start, s.End),

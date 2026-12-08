@@ -85,6 +85,7 @@ public sealed class AttendanceReportService
             var canRemark = remark is null || remark.Status == RemarkStatus.Reviewed;
             return RowOf(l, false, remark, canRemark, excuse);
         }).ToList();
+        rows.InsertRange(0, await LeaveRowsAsync(weekStart, r => r.RequesterUserId == me.Id, false));
         return new WeekReport(weekStart, Summarize(weekStart, logs, excused), rows, new());
     }
 
@@ -110,6 +111,15 @@ public sealed class AttendanceReportService
             return RowOf(l, true, remark, false, excuse);
         }).ToList();
 
+        Func<FormRequest, bool> requestScope = me?.Role switch
+        {
+            UserRole.Chairperson => r => r.School == me.School && r.Department == me.Department,
+            UserRole.Dean => r => r.School == me.School,
+            UserRole.ImsPersonnel => _ => true,
+            _ => _ => false
+        };
+        rows.InsertRange(0, await LeaveRowsAsync(weekStart, requestScope, true));
+
         var users = await _storage.LoadAsync<UserAccount>(JsonStorageService.UsersFile);
         var people = logs.GroupBy(l => l.FacultyUserId).Select(g =>
         {
@@ -118,6 +128,22 @@ public sealed class AttendanceReportService
             return new PersonWeekRow(g.First().FacultyName, u is null ? "" : RolePolicy.Describe(u.Role).DisplayName, s.CountsText);
         }).OrderBy(p => p.Name).ToList();
         return new WeekReport(weekStart, Summarize(weekStart, logs, excused), rows, people);
+    }
+
+    /// <summary>The APPROVED requests (leave, official business, early dismissal) that touch this week, as rows of their own.</summary>
+    private async Task<List<AttendanceRow>> LeaveRowsAsync(DateTime weekStart, Func<FormRequest, bool> inScope, bool showPerson)
+    {
+        var from = ScheduleRules.DateText(weekStart);
+        var to = ScheduleRules.DateText(weekStart.AddDays(6));
+        return (await AttendanceExcuses.LoadApprovedAsync(_storage))
+            .Where(r => inScope(r) && string.CompareOrdinal(r.FromDate, to) <= 0 && string.CompareOrdinal(r.ToDate, from) >= 0)
+            .OrderBy(r => r.FromDate)
+            .Select(r => new AttendanceRow("", (showPerson ? $"{r.RequesterName}: " : "") + $"Approved {FormRequestService.KindText(r.Kind).ToLowerInvariant()}",
+                $"{FormRequestService.DatesText(r)}\nClasses: {r.ScheduleText}\nReason: {r.Reason}\nApproved by {r.DecidedByName} ({r.DecidedByRole})"
+                    + (r.Remarks.Length > 0 ? $"\nRemarks: {r.Remarks}" : "")
+                    + "\nA class of these dates that was recorded Absent counts as excused.",
+                "Approved request", Microsoft.Maui.Graphics.Colors.SteelBlue, "", AttachmentService.Links(r.Attachments), false))
+            .ToList();
     }
 
     private static AttendanceRow RowOf(AttendanceLog l, bool showPerson, AttendanceRemark? remark, bool canRemark, FormRequest? excuse)
