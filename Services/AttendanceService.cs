@@ -208,7 +208,7 @@ public sealed class AttendanceService
             var teacher = people.FirstOrDefault(u => u.Id == s.FacultyUserId);
             var roleText = teacher?.Role switch { UserRole.Chairperson => "Chairperson", UserRole.Dean => "Dean", _ => "Faculty" };
             if (AttendanceExcuses.Find(approvedRequests, s.FacultyUserId, s.Id, dateText, s.End) is { } leave)
-                state = $"APPROVED {FormRequestService.KindText(leave.Kind).ToUpperInvariant()} today: {s.FacultyName} is excused if absent. " + state;
+                state = $"{FormRequestService.KindText(leave.Kind).ToUpperInvariant()} (approved): {s.FacultyName} is not expected in this room and is marked ABSENT, excused. " + state;
             var row = new MonitorRow(s.Id, title, detail, state, stage > 0, stage)
             {
                 Room = ScheduleRules.RoomLabel(room), Time = ScheduleRules.Range(s.Start, s.End),

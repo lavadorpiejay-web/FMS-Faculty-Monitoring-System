@@ -301,6 +301,24 @@ public sealed class ChangeRequestService
         return pending.Where(r => r.Status == ChangeStatus.Pending).OrderBy(r => r.CreatedUtc).ToList();
     }
 
+    /// <summary>The person takes back a change request that is still waiting, or approved but not applied yet by IMS Personnel.</summary>
+    public async Task<OperationResult> WithdrawAsync(string requestId)
+    {
+        var me = _session.CurrentUser;
+        if (me is null) return Fail("Sign in again.");
+        await _storage.InitializeAsync();
+        var all = await _storage.LoadAsync<ChangeRequest>(JsonStorageService.RequestsFile);
+        var i = all.FindIndex(r => r.Id == requestId && r.RequesterUserId == me.Id);
+        if (i < 0) return Fail("That request was not found.");
+        if (all[i].Status is not (ChangeStatus.Pending or ChangeStatus.Approved))
+            return Fail("That request is already finished (applied or declined), so it cannot be withdrawn.");
+        all[i] = all[i] with { Status = ChangeStatus.Withdrawn };
+        await _storage.SaveAsync(JsonStorageService.RequestsFile, all);
+        await _notifications.MarkRequestHandledAsync(requestId, NotificationService.ForApprover, NotificationService.ForIms);
+        await _audit.LogAsync("Change withdrawn", $"{me.FullName}: {all[i].ScheduleLabel}. {all[i].Summary}");
+        return new OperationResult(true, "Request withdrawn.");
+    }
+
     public async Task<OperationResult> DecideAsync(string requestId, bool approve, string? remarks = null)
     {
         var me = _session.CurrentUser;

@@ -78,7 +78,11 @@ public sealed class FormRequestService
     /// <summary>A request as its owner sees it (status and the approver's remarks).</summary>
     public static RequestRow RowForOwner(FormRequest r) =>
         new(r.Id, $"{KindText(r.Kind)}: {DatesText(r)}", $"Classes: {r.ScheduleText}\nReason: {r.Reason}", StatusText(r),
-            AttachmentService.Links(r.Attachments), r.IsOpen);
+            AttachmentService.Links(r.Attachments), r.IsOpen || ApprovedNotStarted(r));
+
+    /// <summary>An approved request that has not started yet can still be withdrawn (a postponed leave).</summary>
+    private static bool ApprovedNotStarted(FormRequest r) =>
+        r.Stage == FormStage.Approved && string.CompareOrdinal(r.FromDate, ScheduleRules.DateText(DateTime.Today)) > 0;
 
     /// <summary>A request as an approver sees it (who sent it, with the documents to review).</summary>
     public static RequestRow RowForApprover(FormRequest r) =>
@@ -115,6 +119,8 @@ public sealed class FormRequestService
         var schedules = await _storage.LoadAsync<ClassSchedule>(JsonStorageService.SchedulesFile);
         var chosen = schedules.Where(s => s.FacultyUserId == me.Id && scheduleIds.Contains(s.Id)).ToList();
         if (chosen.Count != scheduleIds.Count) return Fail("Choose only your own classes.");
+        var onThoseDates = AttendanceExcuses.ClassesBetween(schedules.Where(s => s.FacultyUserId == me.Id), from, to);
+        if (chosen.Any(c => !onThoseDates.Any(o => o.Id == c.Id))) return Fail("Choose only classes that fall on those dates.");
 
         var all = await LoadAsync();
         var fromText = ScheduleRules.DateText(from);
@@ -144,7 +150,8 @@ public sealed class FormRequestService
             School = me.School, Department = me.Department, Kind = kind, FromDate = fromText, ToDate = toText,
             DismissTime = kind == FormKind.EarlyDismissal ? dismissTime! : "",
             ScheduleIds = chosen.Select(s => s.Id).ToList(),
-            ScheduleText = chosen.Count == 0 ? "all classes on those dates" : string.Join("; ", chosen.Select(ScheduleRules.ScheduleLabel)),
+            ScheduleText = chosen.Count > 0 ? string.Join("; ", chosen.Select(ScheduleRules.ScheduleLabel))
+                : onThoseDates.Count == 0 ? "no class of yours falls on those dates" : "all classes on those dates",
             Reason = reason, Attachments = attachments.ToList(), Stage = stage, CreatedUtc = DateTime.UtcNow
         };
         all.Add(request);
@@ -189,12 +196,33 @@ public sealed class FormRequestService
         var all = await LoadAsync();
         var i = all.FindIndex(r => r.Id == requestId && r.RequesterUserId == me.Id);
         if (i < 0) return Fail("That request was not found.");
-        if (!all[i].IsOpen) return Fail("That request is already decided.");
-        all[i] = all[i] with { Stage = FormStage.Withdrawn };
+        var before = all[i];
+        var wasApproved = before.Stage == FormStage.Approved;
+        if (!before.IsOpen && !ApprovedNotStarted(before))
+            return Fail(wasApproved ? "That leave has already started, so it can no longer be withdrawn. Ask IMS Personnel." : "That request is already decided.");
+        all[i] = before with { Stage = FormStage.Withdrawn };
         await _storage.SaveAsync(JsonStorageService.FormRequestsFile, all);
         await _notifications.MarkRequestHandledAsync(requestId, NotificationService.ForApprover, NotificationService.ForIms);
-        await _audit.LogAsync($"{KindText(all[i].Kind)} withdrawn", $"{me.FullName}: {DatesText(all[i])}.");
-        return new OperationResult(true, "Request withdrawn.");
+        await _audit.LogAsync($"{KindText(before.Kind)} withdrawn", $"{me.FullName}: {DatesText(before)}." + (wasApproved ? " It had been approved." : ""));
+
+        if (wasApproved)
+        {
+            // The ones who approved it, and IMS Personnel (who were told of the approval), hear that it is withdrawn.
+            var title = $"{KindText(before.Kind)} withdrawn by {me.FullName}";
+            var message = $"{DatesText(before)}\nIt had been approved. Those classes are no longer excused.";
+            if (before.DecidedByRole != "IMS Personnel")
+                await _notifications.NotifyAsync(new AppNotification
+                {
+                    RecipientRole = before.DecidedByRole == "Dean" ? UserRole.Dean : UserRole.Chairperson, RecipientSchool = before.School,
+                    RecipientDepartment = before.DecidedByRole == "Dean" ? "" : before.Department,
+                    Category = NotificationService.ForIms, RequestId = requestId, Title = title, Message = message
+                });
+            await _notifications.NotifyAsync(new AppNotification
+            {
+                RecipientRole = UserRole.ImsPersonnel, Category = NotificationService.ForIms, RequestId = requestId, Title = title, Message = message
+            });
+        }
+        return new OperationResult(true, wasApproved ? "Leave withdrawn. Your classes on those dates are no longer excused." : "Request withdrawn.");
     }
 
     // ------------------------------------------------------------------ Chairperson / Dean

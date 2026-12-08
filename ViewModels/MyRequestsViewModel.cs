@@ -33,6 +33,7 @@ public partial class MyRequestsViewModel : PageViewModelBase
     private readonly ScheduleService _schedules;
     private readonly SessionService _session;
     private readonly AttachmentDraft _draft;
+    private List<ClassSchedule> _mine = new();
 
     public MyRequestsViewModel(FormRequestService forms, ChangeRequestService changes, ScheduleService schedules,
         SessionService session, AttachmentService files)
@@ -59,6 +60,32 @@ public partial class MyRequestsViewModel : PageViewModelBase
 
     [ObservableProperty] private DateTime _fromDate = DateTime.Today;
     [ObservableProperty] private DateTime _toDate = DateTime.Today;
+
+    // Only the classes that fall on the chosen dates are listed (and ticked), so a Tuesday to Thursday leave lists the Tuesday, Wednesday and Thursday classes only.
+    partial void OnFromDateChanged(DateTime value)
+    {
+        if (ToDate < value) ToDate = value;
+        RefreshClasses();
+    }
+
+    partial void OnToDateChanged(DateTime value) => RefreshClasses();
+
+    partial void OnSelectedKindChanged(string? value) => RefreshClasses();
+
+    private void RefreshClasses()
+    {
+        var to = IsEarlyDismissal || ToDate < FromDate ? FromDate : ToDate;
+        var kept = Classes.ToDictionary(c => c.Id, c => c.IsSelected);
+        Classes.Clear();
+        foreach (var s in AttendanceExcuses.ClassesBetween(_mine, FromDate, to))
+            Classes.Add(new ClassChoice(s.Id, ScheduleRules.ScheduleLabel(s)) { IsSelected = !kept.TryGetValue(s.Id, out var was) || was });
+        HasClasses = Classes.Count > 0;
+        OnPropertyChanged(nameof(NoClassesText));
+    }
+
+    public string NoClassesText => _mine.Count == 0
+        ? "You have no classes encoded yet."
+        : "None of your classes falls on these dates, so no class is affected.";
     [ObservableProperty] private string? _dismissTime = "15:00";
     [ObservableProperty] private string _reason = "";
     [ObservableProperty]
@@ -92,12 +119,9 @@ public partial class MyRequestsViewModel : PageViewModelBase
             _ => "Your requests go to your Chairperson for approval (to your Dean when your department has no Chairperson)."
         };
 
-        // Classes the request may affect.
-        var mine = await _schedules.GetMineAsync();
-        var ticked = Classes.Where(c => c.IsSelected).Select(c => c.Id).ToHashSet();
-        Classes.Clear();
-        foreach (var s in mine) Classes.Add(new ClassChoice(s.Id, ScheduleRules.ScheduleLabel(s)) { IsSelected = ticked.Contains(s.Id) });
-        HasClasses = Classes.Count > 0;
+        // The classes the request affects: the person's classes that fall on the chosen dates.
+        _mine = (await _schedules.GetMineAsync()).ToList();
+        RefreshClasses();
 
         // Every request of the person, newest first.
         var items = new List<(DateTime Created, RequestRow Row)>();
@@ -109,6 +133,7 @@ public partial class MyRequestsViewModel : PageViewModelBase
                 ChangeStatus.Pending => c.ApproverRole == UserRole.Chairperson ? "Waiting for your Chairperson" : "Waiting for the Dean",
                 ChangeStatus.Approved => $"Approved by {c.DecidedByName}. IMS Personnel will check it and apply it.",
                 ChangeStatus.Applied => $"Approved and applied by IMS Personnel ({c.AppliedByName}).",
+                ChangeStatus.Withdrawn => "Withdrawn",
                 _ => $"Declined by {(c.DecidedByName.Length > 0 ? c.DecidedByName : "IMS Personnel")}"
             };
             if (c.DecisionRemarks.Length > 0) status += $"\nRemarks: {c.DecisionRemarks}";
@@ -116,7 +141,7 @@ public partial class MyRequestsViewModel : PageViewModelBase
             var kind = c.Kind == ChangeKind.Room ? "Change of classroom" : "Change of schedule";
             var when = c.AffectedDate.Length > 0 ? $" on {RemarkService.DateText(c.AffectedDate)}" : "";
             items.Add((c.CreatedUtc, new RequestRow(c.Id, $"{kind}: {c.ScheduleLabel}{when}", $"{c.Summary}\nReason: {c.Reason}", status,
-                AttachmentService.Links(c.Attachments))));
+                AttachmentService.Links(c.Attachments), c.Status is ChangeStatus.Pending or ChangeStatus.Approved)));
         }
         Rows.Clear();
         foreach (var item in items.OrderByDescending(i => i.Created)) Rows.Add(item.Row);
@@ -149,6 +174,7 @@ public partial class MyRequestsViewModel : PageViewModelBase
         ClearMessages();
         var kind = FormRequestService.ParseKind(SelectedKind);
         if (kind is null) { ErrorMessage = "Choose the type of request."; return; }
+        if (Classes.Count > 0 && !Classes.Any(c => c.IsSelected)) { ErrorMessage = "Tick at least one affected class, or change the dates."; return; }
         try
         {
             IsBusy = true;
@@ -158,7 +184,7 @@ public partial class MyRequestsViewModel : PageViewModelBase
             if (!result.Success) return;
             _draft.Clear(false);
             Reason = "";
-            foreach (var c in Classes) c.IsSelected = false;
+            foreach (var c in Classes) c.IsSelected = true;
             IsFormOpen = false;
             await LoadAsync();
         }
@@ -169,13 +195,15 @@ public partial class MyRequestsViewModel : PageViewModelBase
     private async Task WithdrawAsync(RequestRow? row)
     {
         if (row is null || IsBusy) return;
-        var yes = await Shell.Current.DisplayAlertAsync("Withdraw request", $"Withdraw this request?\n\n{row.Title}", "Withdraw", "Cancel");
+        var yes = await Shell.Current.DisplayAlertAsync("Withdraw request",
+            $"Withdraw this request?\n\n{row.Title}\n\nIf it was already approved (for example a leave that is postponed), it stops counting and your classes on those dates are no longer excused.",
+            "Withdraw", "Cancel");
         if (!yes) return;
         try
         {
             IsBusy = true;
             ClearMessages();
-            Show(await _forms.WithdrawAsync(row.Id));
+            Show(row.Id.StartsWith("C-", StringComparison.Ordinal) ? await _changes.WithdrawAsync(row.Id) : await _forms.WithdrawAsync(row.Id));
             await LoadAsync();
         }
         finally { IsBusy = false; }

@@ -96,7 +96,26 @@ public partial class FacultyScheduleViewModel : PageViewModelBase
         IsRequestOpen = !IsRequestOpen;
     }
 
-    partial void OnSelectedClassChanged(string? value) => RebuildRoomChoices();
+    partial void OnSelectedClassChanged(string? value)
+    {
+        OnPropertyChanged(nameof(SelectedClassText));
+        RebuildRoomChoices();
+    }
+
+    /// <summary>What the form shows as the chosen class. The class is chosen by tapping it under My classes.</summary>
+    public string SelectedClassText => string.IsNullOrEmpty(SelectedClass)
+        ? "No class chosen yet. Tap a class under My classes above."
+        : SelectedClass!;
+
+    /// <summary>Tap a class under My classes: it becomes the class of the request and the form opens.</summary>
+    [RelayCommand]
+    private void PickClass(string? label)
+    {
+        if (string.IsNullOrEmpty(label)) return;
+        ClearMessages();
+        SelectedClass = label;
+        IsRequestOpen = true;
+    }
 
     /// <summary>
     /// New-room choices: every room except the one the class already uses. A room on a floor owned by ANOTHER school is marked
@@ -159,6 +178,7 @@ public partial class FacultyScheduleViewModel : PageViewModelBase
                 ChangeStatus.Pending => r.ApproverRole == UserRole.Chairperson ? "waiting for your Chairperson"
                     : r.ApproverSchool != _mine.FirstOrDefault()?.School ? $"waiting for the Dean of the {r.ApproverSchool}" : "waiting for the Dean",
                 ChangeStatus.Approved => "approved, IMS Personnel notified and will apply it",
+                ChangeStatus.Withdrawn => "withdrawn",
                 _ => r.Status.ToString().ToLowerInvariant()
             };
             RequestRows.Add(new ListRow(r.Id, $"{r.ScheduleLabel} - {decided}",

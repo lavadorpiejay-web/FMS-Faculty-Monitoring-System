@@ -54,7 +54,16 @@
             <!-- Resignation (Faculty, Chairperson, Dean, READS) -->
             <Border Style="{StaticResource Card}" Padding="20" IsVisible="{Binding CanResign}">
                 <VerticalStackLayout Spacing="12">
-                    <Label Text="Resignation" Style="{StaticResource SectionTitle}" />
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                        <Label Grid.Column="0" Text="{Binding ResignArrow}" FontSize="12" TextColor="{StaticResource ForestMid}" VerticalOptions="Center" />
+                        <Label Grid.Column="1" Text="Resignation" Style="{StaticResource SectionTitle}" />
+                        <Grid.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding ToggleResignCommand}" />
+                        </Grid.GestureRecognizers>
+                    </Grid>
+                    <Label Text="Tap to open. Submit a resignation or see where yours is." FontSize="12" TextColor="{StaticResource Gray600}"
+                           IsVisible="{Binding IsResignClosed}" />
+                    <VerticalStackLayout Spacing="12" IsVisible="{Binding IsResignOpen}">
                     <Label Text="{Binding ResignationRoute}" FontSize="12" TextColor="{StaticResource Gray600}" />
 
                     <!-- Where an open resignation is -->
@@ -80,6 +89,7 @@
                         </Border>
                         <Button Text="Submit resignation" HeightRequest="44"
                                 Command="{Binding SubmitResignationCommand}" />
+                    </VerticalStackLayout>
                     </VerticalStackLayout>
                 </VerticalStackLayout>
             </Border>

@@ -32,6 +32,18 @@ public partial class ProfileViewModel : PageViewModelBase
     // ---- Resignation card (Faculty, Chairperson, Dean, READS)
     [ObservableProperty] private bool _canResign;
     [ObservableProperty] private bool _showResignForm;
+
+    // The resignation card stays closed until the person taps its heading.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ResignArrow))]
+    [NotifyPropertyChangedFor(nameof(IsResignClosed))]
+    private bool _isResignOpen;
+
+    public bool IsResignClosed => !IsResignOpen;
+    public string ResignArrow => IsResignOpen ? "▼" : "▶";
+
+    [RelayCommand]
+    private void ToggleResign() => IsResignOpen = !IsResignOpen;
     [ObservableProperty] private bool _hasOpenResignation;
     [ObservableProperty] private bool _hasDeclined;
     [ObservableProperty] private string _resignationReason = "";

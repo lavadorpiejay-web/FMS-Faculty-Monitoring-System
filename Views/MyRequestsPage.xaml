@@ -34,9 +34,9 @@
 
                         <VerticalStackLayout Spacing="6">
                             <Label Text="Classes affected" FontSize="13" FontFamily="OpenSansSemibold" TextColor="{StaticResource DeepGreen}" />
-                            <Label Text="Tick the classes this request affects. Leave all unticked for every class on those dates." FontSize="12"
-                                   TextColor="{StaticResource Gray600}" />
-                            <Label Text="You have no classes encoded yet." FontSize="12" TextColor="{StaticResource Gray600}" IsVisible="{Binding HasNoClasses}" />
+                            <Label Text="Only your classes that fall on the dates above are listed, all ticked. Untick a class this request does not affect. Ticked classes are shown as Absent (excused) with the reason, so the READS know why you are not in the room."
+                                   FontSize="12" TextColor="{StaticResource Gray600}" />
+                            <Label Text="{Binding NoClassesText}" FontSize="12" TextColor="{StaticResource Gray600}" IsVisible="{Binding HasNoClasses}" />
                             <VerticalStackLayout Spacing="0" BindableLayout.ItemsSource="{Binding Classes}">
                                 <BindableLayout.ItemTemplate>
                                     <DataTemplate x:DataType="vm:ClassChoice">

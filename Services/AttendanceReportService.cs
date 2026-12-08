@@ -20,10 +20,11 @@ public sealed class AttendanceReportService
     private readonly SessionService _session;
     private readonly NotificationService _notifications;
     private readonly RemarkService _remarks;
+    private readonly ClockService _clock;
 
-    public AttendanceReportService(JsonStorageService storage, SessionService session, NotificationService notifications, RemarkService remarks)
+    public AttendanceReportService(JsonStorageService storage, SessionService session, NotificationService notifications, RemarkService remarks, ClockService clock)
     {
-        _storage = storage; _session = session; _notifications = notifications; _remarks = remarks;
+        _storage = storage; _session = session; _notifications = notifications; _remarks = remarks; _clock = clock;
     }
 
     public static DateTime WeekStartOf(DateTime d) => d.Date.AddDays(-(((int)d.DayOfWeek + 6) % 7));
@@ -65,9 +66,53 @@ public sealed class AttendanceReportService
         var from = ScheduleRules.DateText(start);
         var to = ScheduleRules.DateText(start.AddDays(6));
         var logs = await _storage.LoadAsync<AttendanceLog>(JsonStorageService.AttendanceFile);
-        return logs.Where(l => string.CompareOrdinal(l.Date, from) >= 0 && string.CompareOrdinal(l.Date, to) <= 0 && inScope(l))
-            .OrderByDescending(l => l.Date).ThenBy(l => l.ScheduledStart).ToList();
+        var real = logs.Where(l => string.CompareOrdinal(l.Date, from) >= 0 && string.CompareOrdinal(l.Date, to) <= 0).ToList();
+        var result = real.Where(inScope).ToList();
+        result.AddRange(await LeaveLogsAsync(start, real, inScope));
+        return result.OrderByDescending(l => l.Date).ThenBy(l => l.ScheduledStart).ToList();
     }
+
+    /// <summary>
+    /// Classes covered by an approved request that have no real check: listed as Absent so everyone sees the person was not in the room, and
+    /// excused with the reason (vacation leave, sick leave...). Only classes that already started (by the app's clock) are listed. A real check,
+    /// when a READS logs one, replaces the entry. These entries are worked out here and are never saved.
+    /// </summary>
+    private async Task<List<AttendanceLog>> LeaveLogsAsync(DateTime start, List<AttendanceLog> real, Func<AttendanceLog, bool> inScope)
+    {
+        var result = new List<AttendanceLog>();
+        var approved = await AttendanceExcuses.LoadApprovedAsync(_storage);
+        if (approved.Count == 0) return result;
+
+        var people = approved.Select(r => r.RequesterUserId).ToHashSet();
+        var schedules = (await _storage.LoadAsync<ClassSchedule>(JsonStorageService.SchedulesFile)).Where(s => people.Contains(s.FacultyUserId)).ToList();
+        var rooms = await _storage.LoadAsync<Classroom>(JsonStorageService.ClassroomsFile);
+        var now = _clock.Now;
+
+        for (var i = 0; i < 7; i++)
+        {
+            var day = start.AddDays(i);
+            if (day.Date > now.Date) break;
+            var dateText = ScheduleRules.DateText(day);
+            foreach (var s in schedules.Where(x => x.Day == day.DayOfWeek))
+            {
+                if (day.Date == now.Date && ScheduleRules.Minutes(s.Start) > now.Hour * 60 + now.Minute) continue;   // has not started yet
+                if (real.Any(l => l.ScheduleId == s.Id && l.Date == dateText)) continue;                              // a real check wins
+                if (AttendanceExcuses.Find(approved, s.FacultyUserId, s.Id, dateText, s.End) is not { } request) continue;
+                var log = new AttendanceLog
+                {
+                    Id = LeaveLogPrefix + $"{request.Id}-{s.Id}-{dateText}", ScheduleId = s.Id, FacultyUserId = s.FacultyUserId,
+                    FacultyName = s.FacultyName, SubjectCode = s.SubjectCode, SubjectTitle = s.SubjectTitle, ClassroomId = s.ClassroomId,
+                    RoomLabel = ScheduleRules.RoomLabel(rooms.FirstOrDefault(r => r.Id == s.ClassroomId)),
+                    School = s.School, Department = s.Department, Date = dateText, ScheduledStart = s.Start, ScheduledEnd = s.End,
+                    Status = AttendanceStatus.Absent, EndCheckUtc = DateTime.UtcNow
+                };
+                if (inScope(log)) result.Add(log);
+            }
+        }
+        return result;
+    }
+
+    private const string LeaveLogPrefix = "leave-";
 
     // ------------------------------------------------------------------ the teaching person's own records
 
@@ -82,7 +127,7 @@ public sealed class AttendanceReportService
         {
             remarks.TryGetValue(l.Id, out var remark);
             excused.TryGetValue(l.Id, out var excuse);
-            var canRemark = remark is null || remark.Status == RemarkStatus.Reviewed;
+            var canRemark = !l.Id.StartsWith(LeaveLogPrefix, StringComparison.Ordinal) && (remark is null || remark.Status == RemarkStatus.Reviewed);
             return RowOf(l, false, remark, canRemark, excuse);
         }).ToList();
         rows.InsertRange(0, await LeaveRowsAsync(weekStart, r => r.RequesterUserId == me.Id, false));

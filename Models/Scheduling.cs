@@ -4,7 +4,7 @@ public enum AttendanceStatus { Present, Late, Absent }
 /// <summary>Schedule = day/time/subject change (Chairperson). Room = move a class to another room (Dean). RoomUse = IMS encoded a new class in a room on a floor
 /// owned by another school: the owner's Dean must give permission before the class is saved.</summary>
 public enum ChangeKind { Schedule, Room, RoomUse }
-public enum ChangeStatus { Pending, Approved, Declined, Applied }
+public enum ChangeStatus { Pending, Approved, Declined, Applied, Withdrawn }
 // DifferentInstructor was added last so reports saved before it keep their meaning.
 public enum IrregularityKind { FacultyNotInRoom, UnapprovedRoom, OutsideAssignment, DifferentInstructor }
 

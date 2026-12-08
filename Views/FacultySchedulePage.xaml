@@ -15,6 +15,23 @@
                 <Label Text="Your encoded schedule is what READS checkers monitor." FontSize="13" TextColor="{StaticResource Gray600}" />
                 <Label Text="You have no classes encoded yet." FontSize="13" TextColor="{StaticResource Gray600}" IsVisible="{Binding HasNoClasses}" />
                 <controls:WeeklyTimetable Blocks="{Binding Timetable}" IsVisible="{Binding HasClasses}" />
+                <VerticalStackLayout Spacing="6" IsVisible="{Binding HasClasses}">
+                  <Label Text="Need a change? Tap the class:" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource DeepGreen}" />
+                  <VerticalStackLayout Spacing="6" BindableLayout.ItemsSource="{Binding ClassLabels}">
+                    <BindableLayout.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <Border Stroke="{StaticResource Gray200}" StrokeThickness="1" Padding="12,10">
+                          <Border.StrokeShape><RoundRectangle CornerRadius="10" /></Border.StrokeShape>
+                          <Label Text="{Binding .}" FontSize="14" />
+                          <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding Source={RelativeSource AncestorType={x:Type vm:FacultyScheduleViewModel}}, Path=PickClassCommand}"
+                                                  CommandParameter="{Binding .}" />
+                          </Border.GestureRecognizers>
+                        </Border>
+                      </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                  </VerticalStackLayout>
+                </VerticalStackLayout>
               </VerticalStackLayout>
             </Border>
             <Border Style="{StaticResource Card}" Padding="20">
@@ -30,7 +47,10 @@
                 <controls:Banners />
                 <VerticalStackLayout Spacing="12" IsVisible="{Binding IsRequestOpen}">
                 <Label Text="Faculty: schedule changes go to your Chairperson. Chairpersons: your schedule and room changes go to your Dean. Room changes go to the Dean of your school, then IMS Personnel. A room on a floor owned by another school is marked in the list: for those, the Dean of the owning school must give permission first (then IMS Personnel)." FontSize="13" TextColor="{StaticResource Gray600}" />
-                <controls:LabeledPicker Caption="Class" Title="Choose a class" ItemsSource="{Binding ClassLabels}" SelectedItem="{Binding SelectedClass, Mode=TwoWay}" />
+                <VerticalStackLayout Spacing="4">
+                  <Label Text="Class" FontSize="13" FontFamily="OpenSansSemibold" TextColor="{StaticResource DeepGreen}" />
+                  <Label Text="{Binding SelectedClassText}" FontSize="15" FontAttributes="Bold" />
+                </VerticalStackLayout>
                 <controls:LabeledPicker Caption="Type of request" Title="Choose type" ItemsSource="{Binding Kinds}" SelectedItem="{Binding SelectedKind, Mode=TwoWay}" />
                 <VerticalStackLayout Spacing="12" IsVisible="{Binding IsScheduleChange}">
                   <controls:LabeledPicker Caption="New day" Title="No change" ItemsSource="{Binding DayChoices}" SelectedItem="{Binding NewDay, Mode=TwoWay}" />

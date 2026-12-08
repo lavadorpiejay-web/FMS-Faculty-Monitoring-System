@@ -25,6 +25,14 @@ public static class AttendanceExcuses
             && (r.Kind != FormKind.EarlyDismissal || r.DismissTime.Length == 0
                 || ScheduleRules.Minutes(classEnd) > ScheduleRules.Minutes(r.DismissTime)));
 
+    /// <summary>The classes whose weekday falls between the two dates (inclusive), in week order (Monday first).</summary>
+    public static List<ClassSchedule> ClassesBetween(IEnumerable<ClassSchedule> schedules, DateTime from, DateTime to)
+    {
+        var days = new HashSet<DayOfWeek>();
+        for (var d = from.Date; d <= to.Date && days.Count < 7; d = d.AddDays(1)) days.Add(d.DayOfWeek);
+        return schedules.Where(s => days.Contains(s.Day)).OrderBy(s => ((int)s.Day + 6) % 7).ThenBy(s => ScheduleRules.Minutes(s.Start)).ToList();
+    }
+
     /// <summary>The excuse of an attendance record (only a record that is Absent can be excused).</summary>
     public static FormRequest? For(AttendanceLog log, IEnumerable<FormRequest> approved) =>
         log.Status == AttendanceStatus.Absent ? Find(approved, log.FacultyUserId, log.ScheduleId, log.Date, log.ScheduledEnd) : null;
