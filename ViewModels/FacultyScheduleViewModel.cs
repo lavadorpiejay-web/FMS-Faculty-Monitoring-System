@@ -6,11 +6,11 @@ using FacultyMonitoring.Services;
 
 namespace FacultyMonitoring.ViewModels;
 
-/// <summary>Faculty: see your own schedule and request a schedule change (Chairperson) or a room change (Dean).</summary>
+/// <summary>Faculty and Chairperson: see your own schedule and request a schedule change or a room change.</summary>
 public partial class FacultyScheduleViewModel : PageViewModelBase
 {
-    private const string ScheduleKind = "Schedule change (approved by your Chairperson)";
-    private const string RoomKind = "Room change (approved by the Dean, then IMS Personnel)";
+    private const string ScheduleKind = "Schedule change (day, time or subject)";
+    private const string RoomKind = "Room change (classroom)";
 
     private readonly ScheduleService _schedules;
     private readonly ChangeRequestService _requests;

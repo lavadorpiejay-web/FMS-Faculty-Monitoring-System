@@ -39,7 +39,7 @@
     <TabBar x:Name="ChairpersonTabs" IsVisible="False">
         <ShellContent Title="Home" Route="ChairpersonHome" ContentTemplate="{DataTemplate views:ApprovalsHomePage}" />
         <ShellContent Title="Faculty" Route="ChairpersonFaculty" ContentTemplate="{DataTemplate views:DepartmentFacultyPage}" />
-        <ShellContent Title="My schedule" Route="ChairpersonSchedule" ContentTemplate="{DataTemplate views:MySchedulePage}" />
+        <ShellContent Title="My schedule" Route="ChairpersonSchedule" ContentTemplate="{DataTemplate views:FacultySchedulePage}" />
         <ShellContent Title="Attendance" Route="ChairpersonAttendance" ContentTemplate="{DataTemplate views:UnitAttendancePage}" />
         <ShellContent Title="Requests" Route="ChairpersonRequests" ContentTemplate="{DataTemplate views:MyRequestsPage}" />
         <ShellContent Title="Profile" Route="ChairpersonProfile" ContentTemplate="{DataTemplate views:ProfilePage}" />
@@ -50,6 +50,7 @@
         <ShellContent Title="Departments" Route="DeanDepartments" ContentTemplate="{DataTemplate views:SchoolDirectoryPage}" />
         <ShellContent Title="My subjects" Route="DeanSubjects" ContentTemplate="{DataTemplate views:MySchedulePage}" />
         <ShellContent Title="Attendance" Route="DeanAttendance" ContentTemplate="{DataTemplate views:UnitAttendancePage}" />
+        <ShellContent Title="Requests" Route="DeanRequests" ContentTemplate="{DataTemplate views:MyRequestsPage}" />
         <ShellContent Title="Profile" Route="DeanProfile" ContentTemplate="{DataTemplate views:ProfilePage}" />
     </TabBar>
 </Shell>

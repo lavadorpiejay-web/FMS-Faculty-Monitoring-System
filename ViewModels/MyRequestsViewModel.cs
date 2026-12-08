@@ -84,10 +84,13 @@ public partial class MyRequestsViewModel : PageViewModelBase
     public async Task LoadAsync()
     {
         var me = _session.CurrentUser;
-        IsFaculty = me?.Role == UserRole.Faculty;
-        RouteText = me?.Role == UserRole.Chairperson
-            ? "Your requests go to your Dean for approval."
-            : "Your requests go to your Chairperson for approval (to your Dean when your department has no Chairperson).";
+        IsFaculty = me?.Role is UserRole.Faculty or UserRole.Chairperson;   // the two roles that send classroom and schedule changes
+        RouteText = me?.Role switch
+        {
+            UserRole.Dean => "Your requests go to IMS Personnel for approval.",
+            UserRole.Chairperson => "Your requests go to your Dean for approval.",
+            _ => "Your requests go to your Chairperson for approval (to your Dean when your department has no Chairperson)."
+        };
 
         // Classes the request may affect.
         var mine = await _schedules.GetMineAsync();

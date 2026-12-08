@@ -4,7 +4,7 @@ using FacultyMonitoring.Models;
 namespace FacultyMonitoring.Services;
 
 /// <summary>
-/// Faculty ask for a schedule change (approved by their department's Chairperson) or a room change. Who approves a room change depends on
+/// Faculty ask for a schedule change (approved by their department's Chairperson) or a room change. A Chairperson's own schedule or room request goes to the Dean. Who approves a room change depends on
 /// who owns the floor of the new room (CampusLayout): a floor of the Faculty's own school or an unowned floor, the Faculty's own Dean
 /// (CRE has no Dean: its Chairperson); a floor owned by ANOTHER school, the Dean of that owning school. Once approved, IMS Personnel check the
 /// room availability and either approve and apply it to the master schedule or decline it.
@@ -96,7 +96,7 @@ public sealed class ChangeRequestService
         else
         {
             title = $"Class schedule changed: {after.SubjectCode}";
-            message = $"{subject}\nWas: {before.Day} {ScheduleRules.Range(before.Start, before.End)}, {oldRoom}\nNow: {after.Day} {ScheduleRules.Range(after.Start, after.End)}, {newRoom}\nApproved by the Chairperson and IMS Personnel.";
+            message = $"{subject}\nWas: {before.Day} {ScheduleRules.Range(before.Start, before.End)}, {oldRoom}\nNow: {after.Day} {ScheduleRules.Range(after.Start, after.End)}, {newRoom}\nApproved by {(request.ApproverRole == UserRole.Dean ? "the Dean" : "the Chairperson")} and IMS Personnel.";
         }
 
         var told = 0;
@@ -115,6 +115,13 @@ public sealed class ChangeRequestService
     }
 
     private static OperationResult Fail(string message) => new(false, message);
+
+    private async Task<bool> HasDeanAsync(string school)
+    {
+        var users = await _storage.LoadAsync<UserAccount>(JsonStorageService.UsersFile);
+        return users.Any(u => u.IsUsable && u.Role == UserRole.Dean && u.School == school);
+    }
+
     private static bool Has(string? v) => !string.IsNullOrEmpty(v) && v != ScheduleRules.NoChange;
 
     private async Task<List<ChangeRequest>> LoadAsync()
@@ -144,7 +151,7 @@ public sealed class ChangeRequestService
     public async Task<List<ChangeRequest>> GetMineAsync()
     {
         var me = _session.CurrentUser;
-        if (me is null || me.Role != UserRole.Faculty) return new();
+        if (me is null || me.Role is not (UserRole.Faculty or UserRole.Chairperson)) return new();
         return (await LoadAsync()).Where(r => r.RequesterUserId == me.Id).OrderByDescending(r => r.CreatedUtc).ToList();
     }
 
@@ -153,7 +160,7 @@ public sealed class ChangeRequestService
         string affectedDate = "", IReadOnlyList<string>? attachments = null)
     {
         var me = _session.CurrentUser;
-        if (me is null || me.Role != UserRole.Faculty) return Fail("Only Faculty can submit change requests.");
+        if (me is null || me.Role is not (UserRole.Faculty or UserRole.Chairperson)) return Fail("Only Faculty and Chairpersons can submit change requests.");
         reason = reason.Trim();
         if (reason.Length == 0) return Fail("Give a short reason for the request.");
         if (affectedDate.Length > 0 && string.CompareOrdinal(affectedDate, ScheduleRules.DateText(DateTime.Today)) < 0)
@@ -176,6 +183,8 @@ public sealed class ChangeRequestService
         ChangeRequest request;
         if (kind == ChangeKind.Schedule)
         {
+            if (me.Role == UserRole.Chairperson && !await HasDeanAsync(s.School))
+                return Fail("Your school has no Dean in the app yet, so your request has nowhere to go.");
             var subjectCode = Has(newSubjectCode) ? newSubjectCode! : "";
             if (subjectCode.Length > 0 && !subjects.Any(x => x.Code == subjectCode && x.Department == s.Department))
                 return Fail("Choose a subject of your department.");
@@ -185,7 +194,9 @@ public sealed class ChangeRequestService
                 Kind = kind, ProposedDay = Has(newDay) ? ScheduleRules.ParseDay(newDay!) : null,
                 ProposedStart = Has(newStart) ? newStart! : "", ProposedEnd = Has(newEnd) ? newEnd! : "",
                 ProposedSubjectCode = subjectCode == s.SubjectCode ? "" : subjectCode,
-                ApproverRole = UserRole.Chairperson, ApproverSchool = s.School, ApproverDepartment = s.Department
+                // Faculty -> their Chairperson. A Chairperson's own request is forwarded to the Dean.
+                ApproverRole = me.Role == UserRole.Chairperson ? UserRole.Dean : UserRole.Chairperson, ApproverSchool = s.School,
+                ApproverDepartment = me.Role == UserRole.Chairperson ? "" : s.Department
             };
             var candidate = Apply(s, request, subjects);
             if (candidate == s) return Fail("Choose at least one thing to change.");
@@ -224,9 +235,13 @@ public sealed class ChangeRequestService
             else if (AcademicCatalog.IsIndependent(s.School))
             {
                 // The Center for Religious Education has no Dean: its Chairperson approves.
+                if (me.Role == UserRole.Chairperson)
+                    return Fail("The Center for Religious Education has no Dean, so a Chairperson's room request has nowhere to go. Ask IMS Personnel to change the room.");
                 approverRole = UserRole.Chairperson;
                 approverDepartment = s.Department;
             }
+            else if (me.Role == UserRole.Chairperson && !await HasDeanAsync(s.School))
+                return Fail("Your school has no Dean in the app yet, so your request has nowhere to go.");
 
             request = new ChangeRequest
             {
@@ -278,8 +293,9 @@ public sealed class ChangeRequestService
         var pending = me.Role switch
         {
             UserRole.Chairperson => all.Where(r => (r.Kind == ChangeKind.Schedule || (r.Kind == ChangeKind.Room && r.ApproverRole == UserRole.Chairperson))
-                                                   && r.ApproverSchool == me.School && r.ApproverDepartment == me.Department),
-            UserRole.Dean => all.Where(r => r.Kind is ChangeKind.Room or ChangeKind.RoomUse && r.ApproverRole == UserRole.Dean && r.ApproverSchool == me.School),
+                                                   && r.ApproverSchool == me.School && r.ApproverDepartment == me.Department && r.RequesterUserId != me.Id),
+            UserRole.Dean => all.Where(r => r.Kind is ChangeKind.Room or ChangeKind.RoomUse or ChangeKind.Schedule
+                                            && r.ApproverRole == UserRole.Dean && r.ApproverSchool == me.School && r.RequesterUserId != me.Id),
             _ => Enumerable.Empty<ChangeRequest>()
         };
         return pending.Where(r => r.Status == ChangeStatus.Pending).OrderBy(r => r.CreatedUtc).ToList();

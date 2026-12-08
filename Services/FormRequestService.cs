@@ -7,7 +7,8 @@ namespace FacultyMonitoring.Services;
 /// Sick leave, Vacation leave, Official Business and Early dismissal requests, each with dates, the affected classes, a reason and supporting documents.
 ///   Faculty      : the Chairperson of the department approves or declines (the Dean when the department has no Chairperson).
 ///   Chairperson  : forwarded automatically to the Dean of the school.
-/// The approver gives remarks (required when declining). IMS Personnel get a bell notice when a request is sent and when it is decided.
+///   Dean         : IMS Personnel approve or decline.
+/// The approver gives remarks (required when declining). IMS Personnel also get a bell notice when a Faculty or Chairperson request is sent and decided.
 /// The approver's school and department always come from the signed-in account, never from the screen.
 /// </summary>
 public sealed class FormRequestService
@@ -26,7 +27,7 @@ public sealed class FormRequestService
 
     private static OperationResult Fail(string message) => new(false, message);
 
-    public static bool CanSubmit(UserRole? role) => role is UserRole.Faculty or UserRole.Chairperson;
+    public static bool CanSubmit(UserRole? role) => role is UserRole.Faculty or UserRole.Chairperson or UserRole.Dean;
 
     public static string KindText(FormKind kind) => kind switch
     {
@@ -68,6 +69,7 @@ public sealed class FormRequestService
     {
         FormStage.WaitingChairperson => "Waiting for your Chairperson",
         FormStage.WaitingDean => r.Role == UserRole.Chairperson ? "Forwarded to your Dean, waiting for a decision" : "Waiting for your Dean",
+        FormStage.WaitingIms => "Waiting for IMS Personnel",
         FormStage.Approved => $"Approved by {r.DecidedByName} ({r.DecidedByRole})" + (r.Remarks.Length > 0 ? $"\nRemarks: {r.Remarks}" : ""),
         FormStage.Declined => $"Declined by {r.DecidedByName} ({r.DecidedByRole})" + (r.Remarks.Length > 0 ? $"\nRemarks: {r.Remarks}" : ""),
         _ => "Withdrawn"
@@ -96,7 +98,7 @@ public sealed class FormRequestService
         IReadOnlyList<string> scheduleIds, string reason, IReadOnlyList<string> attachments)
     {
         var me = _session.CurrentUser;
-        if (me is null || !CanSubmit(me.Role)) return Fail("Only Faculty and Chairpersons can send these requests.");
+        if (me is null || !CanSubmit(me.Role)) return Fail("Only Faculty, Chairpersons and Deans can send these requests.");
         reason = reason.Trim();
         if (reason.Length == 0) return Fail("Give a short reason for the request.");
         if (reason.Length > ReasonMaxLength) return Fail($"Keep the reason under {ReasonMaxLength} characters.");
@@ -125,7 +127,12 @@ public sealed class FormRequestService
         // Who decides: Faculty -> Chairperson (the Dean if the department has none). Chairperson -> Dean.
         var users = await _storage.LoadAsync<UserAccount>(JsonStorageService.UsersFile);
         FormStage stage;
-        if (me.Role == UserRole.Faculty && Has(users, UserRole.Chairperson, me.School, me.Department, me.Id)) stage = FormStage.WaitingChairperson;
+        if (me.Role == UserRole.Dean)
+        {
+            if (!users.Any(u => u.IsUsable && u.Role == UserRole.ImsPersonnel)) return Fail("No IMS Personnel account is active yet, so your request has nowhere to go.");
+            stage = FormStage.WaitingIms;
+        }
+        else if (me.Role == UserRole.Faculty && Has(users, UserRole.Chairperson, me.School, me.Department, me.Id)) stage = FormStage.WaitingChairperson;
         else if (Has(users, UserRole.Dean, me.School, null, me.Id)) stage = FormStage.WaitingDean;
         else return Fail(me.Role == UserRole.Chairperson
             ? "Your school has no Dean in the app yet, so your request has nowhere to go."
@@ -146,22 +153,37 @@ public sealed class FormRequestService
 
         var title = $"{KindText(kind)} request from {me.FullName}";
         var message = $"{DatesText(request)}\nClasses: {request.ScheduleText}\nReason: {reason}" + (attachments.Count > 0 ? $"\n{attachments.Count} document(s) attached." : "");
-        await _notifications.NotifyAsync(new AppNotification
+        if (stage == FormStage.WaitingIms)
         {
-            RecipientRole = stage == FormStage.WaitingChairperson ? UserRole.Chairperson : UserRole.Dean,
-            RecipientSchool = me.School,
-            RecipientDepartment = stage == FormStage.WaitingChairperson ? me.Department : "",
-            Category = NotificationService.ForApprover, RequestId = request.Id, Title = title, Message = message
-        });
-        await _notifications.NotifyAsync(new AppNotification
+            // IMS Personnel decide a Dean's request, so their notice is the approval one (cleared once decided).
+            await _notifications.NotifyAsync(new AppNotification
+            {
+                RecipientRole = UserRole.ImsPersonnel, Category = NotificationService.ForApprover, RequestId = request.Id,
+                Title = title, Message = message
+            });
+        }
+        else
         {
-            RecipientRole = UserRole.ImsPersonnel, Category = NotificationService.ForIms, RequestId = request.Id,
-            Title = title, Message = message
-        });
+            await _notifications.NotifyAsync(new AppNotification
+            {
+                RecipientRole = stage == FormStage.WaitingChairperson ? UserRole.Chairperson : UserRole.Dean,
+                RecipientSchool = me.School,
+                RecipientDepartment = stage == FormStage.WaitingChairperson ? me.Department : "",
+                Category = NotificationService.ForApprover, RequestId = request.Id, Title = title, Message = message
+            });
+            await _notifications.NotifyAsync(new AppNotification
+            {
+                RecipientRole = UserRole.ImsPersonnel, Category = NotificationService.ForIms, RequestId = request.Id,
+                Title = title, Message = message
+            });
+        }
 
-        return new OperationResult(true, stage == FormStage.WaitingChairperson
-            ? "Request sent to your Chairperson."
-            : me.Role == UserRole.Chairperson ? "Request sent to your Dean." : "Request sent to your Dean (your department has no Chairperson).");
+        return new OperationResult(true, stage switch
+        {
+            FormStage.WaitingChairperson => "Request sent to your Chairperson.",
+            FormStage.WaitingIms => "Request sent to IMS Personnel.",
+            _ => me.Role == UserRole.Chairperson ? "Request sent to your Dean." : "Request sent to your Dean (your department has no Chairperson)."
+        });
     }
 
     public async Task<OperationResult> WithdrawAsync(string requestId)
@@ -190,6 +212,7 @@ public sealed class FormRequestService
         {
             UserRole.Chairperson => all.Where(r => r.Stage == FormStage.WaitingChairperson && r.School == me.School && r.Department == me.Department),
             UserRole.Dean => all.Where(r => r.Stage == FormStage.WaitingDean && r.School == me.School),
+            UserRole.ImsPersonnel => all.Where(r => r.Stage == FormStage.WaitingIms),
             _ => Enumerable.Empty<FormRequest>()
         };
         return pending.Where(r => r.RequesterUserId != me.Id).OrderBy(r => r.CreatedUtc).ToList();
@@ -209,7 +232,7 @@ public sealed class FormRequestService
 
         var all = await LoadAsync();
         var i = all.FindIndex(r => r.Id == requestId);
-        var role = me.Role == UserRole.Dean ? "Dean" : "Chairperson";
+        var role = me.Role == UserRole.Dean ? "Dean" : me.Role == UserRole.ImsPersonnel ? "IMS Personnel" : "Chairperson";
         all[i] = all[i] with
         {
             Stage = approve ? FormStage.Approved : FormStage.Declined,
@@ -224,16 +247,19 @@ public sealed class FormRequestService
         await _notifications.NotifyAsync(new AppNotification
         {
             RecipientUserId = r.RequesterUserId, Category = NotificationService.ForRequester, RequestId = requestId,
-            Title = $"Your {KindText(r.Kind).ToLowerInvariant()} request was {word} by the {role}",
+            Title = $"Your {KindText(r.Kind).ToLowerInvariant()} request was {word} by " + (me.Role == UserRole.ImsPersonnel ? role : $"the {role}"),
             Message = DatesText(r) + (remarks.Length > 0 ? $"\nRemarks: {remarks}" : "")
         });
-        await _notifications.NotifyAsync(new AppNotification
-        {
-            RecipientRole = UserRole.ImsPersonnel, Category = NotificationService.ForIms, RequestId = requestId,
-            Title = $"{KindText(r.Kind)} {word}: {r.RequesterName}",
-            Message = $"{DatesText(r)}\nClasses: {r.ScheduleText}\nDecided by {me.FullName} ({role})." + (remarks.Length > 0 ? $"\nRemarks: {remarks}" : "")
-        });
+        if (me.Role != UserRole.ImsPersonnel)
+            await _notifications.NotifyAsync(new AppNotification
+            {
+                RecipientRole = UserRole.ImsPersonnel, Category = NotificationService.ForIms, RequestId = requestId,
+                Title = $"{KindText(r.Kind)} {word}: {r.RequesterName}",
+                Message = $"{DatesText(r)}\nClasses: {r.ScheduleText}\nDecided by {me.FullName} ({role})." + (remarks.Length > 0 ? $"\nRemarks: {remarks}" : "")
+            });
 
-        return new OperationResult(true, approve ? "Approved. The person and IMS Personnel have been notified." : "Declined. The person will see your remarks.");
+        return new OperationResult(true, approve
+            ? (me.Role == UserRole.ImsPersonnel ? "Approved. The person has been notified." : "Approved. The person and IMS Personnel have been notified.")
+            : "Declined. The person will see your remarks.");
     }
 }

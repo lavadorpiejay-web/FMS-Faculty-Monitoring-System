@@ -47,6 +47,7 @@ public partial class ApprovalsHomeViewModel : PageViewModelBase
     public ObservableCollection<RemarkRow> RemarkReviews { get; } = new();
     [ObservableProperty] private string _formRequestsHeading = "Leave and other requests";
     [ObservableProperty] private bool _formRequestsEmpty;
+    [ObservableProperty] private bool _showFormRequests;
     [ObservableProperty] private string _remarkReviewsHeading = "Attendance remarks";
     [ObservableProperty] private bool _remarkReviewsEmpty;
     public ObservableCollection<ListRow> Resignations { get; } = new();
@@ -166,7 +167,8 @@ public partial class ApprovalsHomeViewModel : PageViewModelBase
 
         // ---- Leave, official business and early dismissal requests (Chairperson, Dean)
         FormRequests.Clear();
-        if (IsApprover)
+        ShowFormRequests = IsApprover || IsIms;   // IMS Personnel decide the Deans' requests
+        if (ShowFormRequests)
             foreach (var row in await _forms.GetPendingRowsForMeAsync()) FormRequests.Add(row);
         FormRequestsEmpty = FormRequests.Count == 0;
         FormRequestsHeading = FormRequests.Count == 0 ? "Leave and other requests" : $"Leave and other requests ({FormRequests.Count})";

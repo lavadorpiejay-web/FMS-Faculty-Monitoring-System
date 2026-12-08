@@ -88,11 +88,11 @@
                 </VerticalStackLayout>
             </Border>
 
-            <!-- Leave, official business and early dismissal requests (Chairperson, Dean) -->
-            <Border Style="{StaticResource Card}" Padding="20" IsVisible="{Binding IsApprover}">
+            <!-- Leave, official business and early dismissal requests (Chairperson, Dean; IMS Personnel for the Deans' requests) -->
+            <Border Style="{StaticResource Card}" Padding="20" IsVisible="{Binding ShowFormRequests}">
                 <VerticalStackLayout Spacing="12">
                     <Label Text="{Binding FormRequestsHeading}" Style="{StaticResource SectionTitle}" />
-                    <Label Text="Sick leave, vacation leave, official business and early dismissal requests. Open the documents, then approve or decline with remarks (remarks are required when you decline)."
+                    <Label Text="Sick leave, vacation leave, official business and early dismissal requests waiting for your decision (IMS Personnel decide the Deans' requests). Open the documents, then approve or decline with remarks (remarks are required when you decline)."
                            FontSize="12" TextColor="{StaticResource Gray600}" />
                     <Label Text="No request is waiting for you." FontSize="14" TextColor="{StaticResource Gray600}" IsVisible="{Binding FormRequestsEmpty}" />
                     <VerticalStackLayout Spacing="14" BindableLayout.ItemsSource="{Binding FormRequests}">

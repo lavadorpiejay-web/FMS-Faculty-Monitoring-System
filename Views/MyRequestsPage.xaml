@@ -24,7 +24,7 @@
                            TextColor="{StaticResource Gray600}" IsVisible="{Binding IsFormClosed}" />
                     <VerticalStackLayout Spacing="12" IsVisible="{Binding IsFormOpen}">
                         <Label Text="{Binding RouteText}" FontSize="13" TextColor="{StaticResource Gray600}" />
-                        <Label Text="To change the day, time or room of a class, use the Request a change form on the Schedule tab. Those requests are listed below too."
+                        <Label Text="To change the day, time or room of a class, use the Request a change form on your schedule tab. Those requests are listed below too."
                                FontSize="12" TextColor="{StaticResource Gray600}" IsVisible="{Binding IsFaculty}" />
                         <controls:LabeledPicker Caption="Type of request" Title="Choose type" ItemsSource="{Binding Kinds}" SelectedItem="{Binding SelectedKind, Mode=TwoWay}" />
                         <controls:DateField Caption="{Binding FromCaption}" Value="{Binding FromDate, Mode=TwoWay}" />

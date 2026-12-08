@@ -4,11 +4,11 @@ namespace FacultyMonitoring.Models;
 public enum FormKind { SickLeave, VacationLeave, OfficialBusiness, EarlyDismissal }
 
 /// <summary>Where a request is. Waiting* = needs that person's decision; Approved, Declined and Withdrawn are final.</summary>
-public enum FormStage { WaitingChairperson, WaitingDean, Approved, Declined, Withdrawn }
+public enum FormStage { WaitingChairperson, WaitingDean, Approved, Declined, Withdrawn, WaitingIms }
 
 /// <summary>
 /// A Sick leave, Vacation leave, Official Business or Early dismissal request. Saved in formrequests.json.
-/// Faculty -> the department's Chairperson (the Dean when the department has none). Chairperson -> the Dean.
+/// Faculty -> the department's Chairperson (the Dean when the department has none). Chairperson -> the Dean. Dean -> IMS Personnel.
 /// </summary>
 public sealed record FormRequest
 {
@@ -39,7 +39,7 @@ public sealed record FormRequest
     public string Remarks { get; init; } = "";
 
     [System.Text.Json.Serialization.JsonIgnore]
-    public bool IsOpen => Stage is FormStage.WaitingChairperson or FormStage.WaitingDean;
+    public bool IsOpen => Stage is FormStage.WaitingChairperson or FormStage.WaitingDean or FormStage.WaitingIms;
 }
 
 public enum RemarkStatus { Pending, Reviewed }
