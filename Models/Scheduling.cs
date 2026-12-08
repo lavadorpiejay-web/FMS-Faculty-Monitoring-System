@@ -163,6 +163,11 @@ public sealed record AttendanceLog
     public string Notes { get; init; } = "";
     /// <summary>True when the checker changed the status by hand (for example Present although the faculty was out for a bathroom break).</summary>
     public bool StatusAdjusted { get; init; }
+    /// <summary>Set when IMS Personnel corrected the status after a remark: what the READS had recorded first (kept through later corrections).</summary>
+    public AttendanceStatus? CorrectedFrom { get; init; }
+    public string CorrectedByName { get; init; } = "";
+    public DateTime? CorrectedUtc { get; init; }
+    public string CorrectionNote { get; init; } = "";
 
     [System.Text.Json.Serialization.JsonIgnore]
     public bool IsComplete => EndCheckUtc is not null;

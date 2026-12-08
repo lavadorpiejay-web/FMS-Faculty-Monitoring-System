@@ -62,6 +62,9 @@ public sealed record AttendanceRemark
     public string ReviewedByName { get; init; } = "";
     public DateTime? ReviewedUtc { get; init; }
     public string Response { get; init; } = "";
+    /// <summary>Set when IMS Personnel corrected the attendance record because of this remark.</summary>
+    public AttendanceStatus? CorrectedFrom { get; init; }
+    public AttendanceStatus? CorrectedTo { get; init; }
     public DateTime CreatedUtc { get; init; }
 }
 
@@ -75,7 +78,8 @@ public sealed record AttachmentLink(string FileName, string DisplayName)
 public sealed record RequestRow(string Id, string Title, string Detail, string Extra, IReadOnlyList<AttachmentLink> Attachments, bool CanWithdraw = false);
 
 /// <summary>One remark waiting for IMS Personnel.</summary>
-public sealed record RemarkRow(string Id, string Title, string Detail, string Extra, IReadOnlyList<AttachmentLink> Attachments);
+public sealed record RemarkRow(string Id, string Title, string Detail, string Extra, IReadOnlyList<AttachmentLink> Attachments,
+    AttendanceStatus Recorded, bool CanCorrect);
 
 /// <summary>One attendance record on the Attendance tabs.</summary>
 public sealed record AttendanceRow(string LogId, string Title, string Detail, string StatusText,
@@ -85,12 +89,14 @@ public sealed record AttendanceRow(string LogId, string Title, string Detail, st
 }
 
 /// <summary>Counts for one week of attendance records.</summary>
-public sealed record WeekSummary(string Label, int Present, int Late, int Absent, int InProgress)
+public sealed record WeekSummary(string Label, int Present, int Late, int Absent, int Excused, int InProgress)
 {
-    public int Total => Present + Late + Absent;
+    public int Total => Present + Late + Absent + Excused;
+    /// <summary>Excused = recorded Absent, but an approved request (leave, official business, early dismissal) covers that class.</summary>
+    public string CountsText => $"{Present} present, {Late} late, {Absent} absent" + (Excused > 0 ? $", {Excused} excused (approved request)" : "");
     public string Text => Total == 0 && InProgress == 0
         ? "No attendance records this week."
-        : $"{Present} present, {Late} late, {Absent} absent" + (InProgress > 0 ? $" ({InProgress} still waiting for the end check)" : "");
+        : CountsText + (InProgress > 0 ? $" ({InProgress} still waiting for the end check)" : "");
 }
 
 /// <summary>One person's counts for the week (Chairperson, Dean and IMS views).</summary>

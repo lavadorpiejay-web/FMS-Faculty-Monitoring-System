@@ -38,12 +38,25 @@ public sealed class AttendanceReportService
         _ => Microsoft.Maui.Graphics.Colors.Firebrick
     };
 
-    private static WeekSummary Summarize(DateTime start, IEnumerable<AttendanceLog> logs)
+    /// <summary>Counts of the logs. Logs in <paramref name="excused"/> (Absent, but covered by an approved request) are counted as Excused, not Absent.</summary>
+    private static WeekSummary Summarize(DateTime start, IEnumerable<AttendanceLog> logs, IReadOnlyDictionary<string, FormRequest>? excused = null)
     {
         var list = logs.ToList();
+        bool IsExcused(AttendanceLog l) => excused is not null && excused.ContainsKey(l.Id);
         return new WeekSummary(WeekLabel(start),
             list.Count(l => l.Status == AttendanceStatus.Present), list.Count(l => l.Status == AttendanceStatus.Late),
-            list.Count(l => l.Status == AttendanceStatus.Absent), list.Count(l => !l.IsComplete));
+            list.Count(l => l.Status == AttendanceStatus.Absent && !IsExcused(l)), list.Count(IsExcused), list.Count(l => !l.IsComplete));
+    }
+
+    /// <summary>Which of these logs are excused (log id -> the approved request that covers it).</summary>
+    private async Task<Dictionary<string, FormRequest>> ExcusesAsync(IEnumerable<AttendanceLog> logs)
+    {
+        var approved = await AttendanceExcuses.LoadApprovedAsync(_storage);
+        var result = new Dictionary<string, FormRequest>();
+        if (approved.Count == 0) return result;
+        foreach (var l in logs)
+            if (AttendanceExcuses.For(l, approved) is { } request) result[l.Id] = request;
+        return result;
     }
 
     private async Task<List<AttendanceLog>> WeekLogsAsync(DateTime start, Func<AttendanceLog, bool> inScope)
@@ -64,13 +77,15 @@ public sealed class AttendanceReportService
         if (me is null) return new WeekReport(weekStart, Summarize(weekStart, Array.Empty<AttendanceLog>()), new(), new());
         var logs = await WeekLogsAsync(weekStart, l => l.FacultyUserId == me.Id);
         var remarks = await _remarks.GetForLogsAsync(logs.Select(l => l.Id));
+        var excused = await ExcusesAsync(logs);
         var rows = logs.Take(MaxRows).Select(l =>
         {
             remarks.TryGetValue(l.Id, out var remark);
+            excused.TryGetValue(l.Id, out var excuse);
             var canRemark = remark is null || remark.Status == RemarkStatus.Reviewed;
-            return RowOf(l, false, remark, canRemark);
+            return RowOf(l, false, remark, canRemark, excuse);
         }).ToList();
-        return new WeekReport(weekStart, Summarize(weekStart, logs), rows, new());
+        return new WeekReport(weekStart, Summarize(weekStart, logs, excused), rows, new());
     }
 
     // ------------------------------------------------------------------ Chairperson, Dean and IMS Personnel
@@ -87,26 +102,36 @@ public sealed class AttendanceReportService
         };
         var logs = await WeekLogsAsync(weekStart, scope);
         var remarks = await _remarks.GetForLogsAsync(logs.Select(l => l.Id));
-        var rows = logs.Take(MaxRows).Select(l => { remarks.TryGetValue(l.Id, out var remark); return RowOf(l, true, remark, false); }).ToList();
+        var excused = await ExcusesAsync(logs);
+        var rows = logs.Take(MaxRows).Select(l =>
+        {
+            remarks.TryGetValue(l.Id, out var remark);
+            excused.TryGetValue(l.Id, out var excuse);
+            return RowOf(l, true, remark, false, excuse);
+        }).ToList();
 
         var users = await _storage.LoadAsync<UserAccount>(JsonStorageService.UsersFile);
         var people = logs.GroupBy(l => l.FacultyUserId).Select(g =>
         {
             var u = users.FirstOrDefault(x => x.Id == g.Key);
-            var s = Summarize(weekStart, g);
-            return new PersonWeekRow(g.First().FacultyName, u is null ? "" : RolePolicy.Describe(u.Role).DisplayName,
-                $"{s.Present} present, {s.Late} late, {s.Absent} absent");
+            var s = Summarize(weekStart, g, excused);
+            return new PersonWeekRow(g.First().FacultyName, u is null ? "" : RolePolicy.Describe(u.Role).DisplayName, s.CountsText);
         }).OrderBy(p => p.Name).ToList();
-        return new WeekReport(weekStart, Summarize(weekStart, logs), rows, people);
+        return new WeekReport(weekStart, Summarize(weekStart, logs, excused), rows, people);
     }
 
-    private static AttendanceRow RowOf(AttendanceLog l, bool showPerson, AttendanceRemark? remark, bool canRemark)
+    private static AttendanceRow RowOf(AttendanceLog l, bool showPerson, AttendanceRemark? remark, bool canRemark, FormRequest? excuse)
     {
         var subject = $"{l.SubjectCode} {l.SubjectTitle}";
         var detail = $"{RemarkService.DateText(l.Date)}, {ScheduleRules.Range(l.ScheduledStart, l.ScheduledEnd)}, {l.RoomLabel}"
-                     + (l.Observation.Length > 0 ? $"\nObserved: {l.Observation}" : "");
+                     + (l.Observation.Length > 0 ? $"\nObserved: {l.Observation}" : "")
+                     + (l.CorrectedFrom is not null
+                         ? $"\nCorrected by {l.CorrectedByName} (IMS Personnel): was recorded as {l.CorrectedFrom}." + (l.CorrectionNote.Length > 0 ? $" {l.CorrectionNote}" : "")
+                         : "")
+                     + (excuse is not null ? $"\nExcused: approved {FormRequestService.KindText(excuse.Kind).ToLowerInvariant()} ({FormRequestService.DatesText(excuse)})." : "");
+        var statusText = excuse is not null ? $"Absent, excused ({FormRequestService.KindText(excuse.Kind)})" : l.Status.ToString();
         return new AttendanceRow(l.Id, showPerson ? $"{l.FacultyName}: {subject}" : subject, detail,
-            l.Status + (l.IsComplete ? "" : " (end check pending)"), ColorOf(l.Status),
+            statusText + (l.IsComplete ? "" : " (end check pending)"), excuse is not null ? Microsoft.Maui.Graphics.Colors.SteelBlue : ColorOf(l.Status),
             remark is null ? "" : RemarkService.RemarkText(remark),
             remark is null ? new List<AttachmentLink>() : AttachmentService.Links(remark.Attachments), canRemark);
     }
@@ -128,7 +153,7 @@ public sealed class AttendanceReportService
 
         var logs = await WeekLogsAsync(lastWeek, l => l.FacultyUserId == me.Id);
         if (logs.Count == 0) return;
-        var s = Summarize(lastWeek, logs);
+        var s = Summarize(lastWeek, logs, await ExcusesAsync(logs));
         await _notifications.NotifyAsync(new AppNotification
         {
             RecipientUserId = me.Id, Category = NotificationService.ForRequester, RequestId = key,

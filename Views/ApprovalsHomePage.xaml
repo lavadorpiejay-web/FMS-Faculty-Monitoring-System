@@ -122,7 +122,7 @@
             <Border Style="{StaticResource Card}" Padding="20" IsVisible="{Binding IsIms}">
                 <VerticalStackLayout Spacing="12">
                     <Label Text="{Binding RemarkReviewsHeading}" Style="{StaticResource SectionTitle}" />
-                    <Label Text="Faculty remarks about attendance records they think are wrong. Read the remark and open the documents they attached, then mark it as reviewed with a response. Every record is on the Records tab."
+                    <Label Text="Faculty remarks about attendance records they think are wrong. Read the remark and open the documents they attached. If the remark is right, correct the record (the person and the checker are told, and the record keeps what it was first recorded as). If not, keep it as recorded with a response. Every record is on the Records tab."
                            FontSize="12" TextColor="{StaticResource Gray600}" />
                     <Label Text="No remark is waiting for a review." FontSize="14" TextColor="{StaticResource Gray600}" IsVisible="{Binding RemarkReviewsEmpty}" />
                     <VerticalStackLayout Spacing="14" BindableLayout.ItemsSource="{Binding RemarkReviews}">
@@ -133,9 +133,14 @@
                                     <Label Text="{Binding Detail}" FontSize="12" TextColor="{StaticResource Gray600}" />
                                     <Label Text="{Binding Extra}" FontSize="12" TextColor="{StaticResource ForestMid}" />
                                     <controls:AttachmentList Items="{Binding Attachments}" />
-                                    <Button Text="Mark as reviewed" HeightRequest="40" FontSize="13"
-                                            Command="{Binding Source={RelativeSource AncestorType={x:Type vm:ApprovalsHomeViewModel}}, Path=ReviewRemarkCommand}"
-                                            CommandParameter="{Binding .}" />
+                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                        <Button Text="Correct the record" HeightRequest="40" FontSize="13" IsEnabled="{Binding CanCorrect}"
+                                                Command="{Binding Source={RelativeSource AncestorType={x:Type vm:ApprovalsHomeViewModel}}, Path=CorrectRemarkCommand}"
+                                                CommandParameter="{Binding .}" />
+                                        <Button Grid.Column="1" Text="Keep as recorded" HeightRequest="40" FontSize="13" Style="{StaticResource OutlineButton}"
+                                                Command="{Binding Source={RelativeSource AncestorType={x:Type vm:ApprovalsHomeViewModel}}, Path=ReviewRemarkCommand}"
+                                                CommandParameter="{Binding .}" />
+                                    </Grid>
                                 </VerticalStackLayout>
                             </DataTemplate>
                         </BindableLayout.ItemTemplate>

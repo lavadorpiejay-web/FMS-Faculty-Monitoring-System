@@ -320,12 +320,34 @@ public partial class ApprovalsHomeViewModel : PageViewModelBase
 
     // ------------------------------------------------------------- Attendance remarks (IMS Personnel)
 
+    /// <summary>The remark is right: choose the new status and the reason. The record is changed, and the person and the checker are told.</summary>
+    [RelayCommand]
+    private async Task CorrectRemarkAsync(RemarkRow? row)
+    {
+        if (row is null || IsBusy) return;
+        var options = Enum.GetValues<AttendanceStatus>().Where(s => s != row.Recorded).Select(s => s.ToString()).ToArray();
+        var choice = await Shell.Current.DisplayActionSheetAsync($"Correct the record (now {row.Recorded}) to:", "Cancel", null, options);
+        if (choice is null || choice == "Cancel" || !Enum.TryParse<AttendanceStatus>(choice, out var status)) return;
+        var note = await Shell.Current.DisplayPromptAsync("Correct the record",
+            $"Why is the record of {row.Title} changed to {status}? The person and the checker will see this.", "Correct", "Cancel", "Reason", 300);
+        if (note is null) return;   // cancelled
+        try
+        {
+            IsBusy = true;
+            ClearMessages();
+            Show(await _remarks.CorrectAsync(row.Id, status, note));
+            await RefreshAsync();
+        }
+        finally { IsBusy = false; }
+    }
+
+    /// <summary>The remark is read but the record stays as it was recorded.</summary>
     [RelayCommand]
     private async Task ReviewRemarkAsync(RemarkRow? row)
     {
         if (row is null || IsBusy) return;
-        var response = await Shell.Current.DisplayPromptAsync("Mark remark as reviewed",
-            $"Your response to {row.Title} (optional). The person will see it.", "Reviewed", "Cancel", "Response", 300);
+        var response = await Shell.Current.DisplayPromptAsync("Keep the record as recorded",
+            $"Your response to {row.Title} (optional, for example why the record is right). The person will see it.", "Reviewed", "Cancel", "Response", 300);
         if (response is null) return;   // cancelled
         try
         {

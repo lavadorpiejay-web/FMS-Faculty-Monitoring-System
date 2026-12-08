@@ -6,7 +6,8 @@ namespace FacultyMonitoring.Services;
 /// <summary>
 /// Discrepancy reporting: a Faculty member (or a Chairperson or Dean, who teach too) sends a remark about an attendance record of their own
 /// that they think is wrong, with supporting documents (a letter, a photo). IMS Personnel get a bell notice, review the remark and the
-/// documents, and write a response the person sees. The record itself is not changed by a remark.
+/// documents, and write a response the person sees. IMS Personnel can also CORRECT the attendance record from the remark (the new status, with a
+/// reason): the record keeps what it was first recorded as, who corrected it and why, and the person and the checker are told.
 /// </summary>
 public sealed class RemarkService
 {
@@ -36,10 +37,14 @@ public sealed class RemarkService
             ? d.ToString("MMM d, yyyy", CultureInfo.InvariantCulture) : yyyyMMdd;
 
     /// <summary>How a remark reads on the screens: the text, then its status and IMS Personnel's response.</summary>
-    public static string RemarkText(AttendanceRemark r) =>
-        $"Remark: {r.Text}\n" + (r.Status == RemarkStatus.Pending
-            ? "Waiting for IMS Personnel to review it."
-            : $"Reviewed by {r.ReviewedByName}" + (r.Response.Length > 0 ? $": {r.Response}" : "."));
+    public static string RemarkText(AttendanceRemark r)
+    {
+        var text = $"Remark: {r.Text}\n";
+        if (r.Status == RemarkStatus.Pending) return text + "Waiting for IMS Personnel to review it.";
+        if (r.CorrectedTo is not null)
+            return text + $"Reviewed by {r.ReviewedByName}: the record was corrected from {r.CorrectedFrom} to {r.CorrectedTo}." + (r.Response.Length > 0 ? $" {r.Response}" : "");
+        return text + $"Reviewed by {r.ReviewedByName}: the record stays as recorded." + (r.Response.Length > 0 ? $" {r.Response}" : "");
+    }
 
     // ------------------------------------------------------------------ the teaching person
 
@@ -105,10 +110,22 @@ public sealed class RemarkService
     public async Task<List<RemarkRow>> GetPendingForImsAsync()
     {
         if (Ims is null) return new();
+        await _storage.InitializeAsync();
+        var logs = await _storage.LoadAsync<AttendanceLog>(JsonStorageService.AttendanceFile);
+        var approved = await AttendanceExcuses.LoadApprovedAsync(_storage);
         return (await LoadAsync()).Where(r => r.Status == RemarkStatus.Pending).OrderBy(r => r.CreatedUtc)
-            .Select(r => new RemarkRow(r.Id, $"{r.FacultyName}: {r.ClassText}",
-                $"{DateText(r.Date)}, recorded as {r.RecordedStatus}\n{r.Text}",
-                $"Sent {r.CreatedUtc.ToLocalTime():MMM d, h:mm tt}", AttachmentService.Links(r.Attachments))).ToList();
+            .Select(r =>
+            {
+                var log = logs.FirstOrDefault(l => l.Id == r.LogId);
+                var status = log?.Status ?? r.RecordedStatus;
+                var detail = $"{DateText(r.Date)}, recorded as {status}" + (log?.CorrectedFrom is not null ? " (already corrected once)" : "") + $"\n{r.Text}";
+                if (log is not null && AttendanceExcuses.For(log, approved) is { } excuse)
+                    detail += $"\nAn approved {FormRequestService.KindText(excuse.Kind).ToLowerInvariant()} ({FormRequestService.DatesText(excuse)}) already excuses this absence.";
+                var canCorrect = log is { IsComplete: true };
+                if (log is not null && !canCorrect) detail += "\nThe end check is not done yet, so the status can still change and cannot be corrected.";
+                return new RemarkRow(r.Id, $"{r.FacultyName}: {r.ClassText}", detail,
+                    $"Sent {r.CreatedUtc.ToLocalTime():MMM d, h:mm tt}", AttachmentService.Links(r.Attachments), status, canCorrect);
+            }).ToList();
     }
 
     public async Task<OperationResult> ReviewAsync(string remarkId, string? response)
@@ -132,6 +149,64 @@ public sealed class RemarkService
             Title = "IMS Personnel reviewed your attendance remark",
             Message = $"{r.ClassText}, {DateText(r.Date)}" + (response.Length > 0 ? $"\n{response}" : "")
         });
-        return new OperationResult(true, "Remark marked as reviewed. The person has been notified.");
+        return new OperationResult(true, "Remark marked as reviewed. The record stays as it was. The person has been notified.");
+    }
+
+    /// <summary>
+    /// IMS Personnel: correct the attendance record the remark is about. The status changes, the record keeps what it was first recorded as,
+    /// who corrected it and why; the remark is marked reviewed; the person and the READS who logged it are told.
+    /// Only a finished record can be corrected (until the end check the status can still change by itself).
+    /// </summary>
+    public async Task<OperationResult> CorrectAsync(string remarkId, AttendanceStatus newStatus, string? note)
+    {
+        var me = Ims;
+        if (me is null) return Fail("Only IMS Personnel can correct attendance records.");
+        note = (note ?? "").Trim();
+        if (note.Length == 0) return Fail("Write why the record is corrected. The person and the checker will see it.");
+        if (note.Length > 300) return Fail("Keep the reason under 300 characters.");
+
+        var all = await LoadAsync();
+        var i = all.FindIndex(r => r.Id == remarkId && r.Status == RemarkStatus.Pending);
+        if (i < 0) return Fail("That remark is no longer waiting for a review.");
+
+        var logs = await _storage.LoadAsync<AttendanceLog>(JsonStorageService.AttendanceFile);
+        var li = logs.FindIndex(l => l.Id == all[i].LogId);
+        if (li < 0) return Fail("The attendance record of this remark was not found.");
+        var log = logs[li];
+        if (!log.IsComplete) return Fail("The end check of this class is not done yet, so the status can still change. Correct it after the end check.");
+        if (log.Status == newStatus) return Fail($"The record is already {newStatus}.");
+
+        var oldStatus = log.Status;
+        logs[li] = log with
+        {
+            Status = newStatus, CorrectedFrom = log.CorrectedFrom ?? oldStatus, CorrectedByName = me.FullName,
+            CorrectedUtc = DateTime.UtcNow, CorrectionNote = note
+        };
+        all[i] = all[i] with
+        {
+            Status = RemarkStatus.Reviewed, ReviewedByName = me.FullName, ReviewedUtc = DateTime.UtcNow, Response = note,
+            CorrectedFrom = oldStatus, CorrectedTo = newStatus
+        };
+        var r = all[i];
+        await _storage.SaveAsync(JsonStorageService.AttendanceFile, logs);
+        await _storage.SaveAsync(JsonStorageService.RemarksFile, all);
+        await _audit.LogAsync("Attendance record corrected",
+            $"{r.FacultyName}: {r.ClassText} on {DateText(r.Date)}, {oldStatus} to {newStatus}. Reason: {note}");
+        await _notifications.MarkRequestHandledAsync(remarkId, NotificationService.ForRemark);
+
+        var message = $"{r.ClassText}, {DateText(r.Date)}\nChanged from {oldStatus} to {newStatus}.\n{note}";
+        await _notifications.NotifyAsync(new AppNotification
+        {
+            RecipientUserId = r.FacultyUserId, Category = NotificationService.ForRequester, RequestId = remarkId,
+            Title = "IMS Personnel corrected your attendance record", Message = message
+        });
+        if (log.CheckerUserId.Length > 0 && log.CheckerUserId != r.FacultyUserId)
+            await _notifications.NotifyAsync(new AppNotification
+            {
+                RecipientUserId = log.CheckerUserId, Category = NotificationService.ForChecker, RequestId = remarkId,
+                Title = $"IMS Personnel corrected a record you logged: {log.SubjectCode}",
+                Message = $"{r.FacultyName}\n{message}"
+            });
+        return new OperationResult(true, $"Record corrected from {oldStatus} to {newStatus}. The person and the checker have been notified.");
     }
 }

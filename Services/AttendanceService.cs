@@ -151,6 +151,7 @@ public sealed class AttendanceService
         var logs = await _storage.LoadAsync<AttendanceLog>(JsonStorageService.AttendanceFile);
         var assigned = await MyAssignedIdsAsync(me);
         var people = await _storage.LoadAsync<UserAccount>(JsonStorageService.UsersFile);
+        var approvedRequests = await AttendanceExcuses.LoadApprovedAsync(_storage);   // leave, official business, early dismissal
 
         var rows = new List<(MonitorRow Row, string Start, string Place)>();
         foreach (var s in schedules.Where(x => InScope(me, assigned, x, now)))
@@ -163,6 +164,8 @@ public sealed class AttendanceService
 
             var title = $"{ScheduleRules.RoomLabel(room)} | {s.SubjectCode} {ScheduleRules.Range(s.Start, s.End)}";
             var detail = $"{s.SubjectTitle} | Scheduled: {s.FacultyName}";
+            if (AttendanceExcuses.Find(approvedRequests, s.FacultyUserId, s.Id, dateText, s.End) is { } leave)
+                detail += $" | Approved {FormRequestService.KindText(leave.Kind).ToLowerInvariant()}: {s.FacultyName} may be away and is excused if absent";
 
             var part = assigned[s.Id];
             var doesStart = part.DoesStart;
@@ -358,6 +361,7 @@ public sealed class AttendanceService
         var schedules = await _storage.LoadAsync<ClassSchedule>(JsonStorageService.SchedulesFile);
         var rooms = await _storage.LoadAsync<Classroom>(JsonStorageService.ClassroomsFile);
         var logs = await _storage.LoadAsync<AttendanceLog>(JsonStorageService.AttendanceFile);
+        var approvedRequests = await AttendanceExcuses.LoadApprovedAsync(_storage);
 
         foreach (var s in schedules.Where(x => x.FacultyUserId == me.Id && x.Day == now.DayOfWeek)
                      .OrderBy(x => ScheduleRules.Minutes(x.Start)))
@@ -382,6 +386,12 @@ public sealed class AttendanceService
             else if (nowM < startM + CheckMinutes) state = "Not checked yet";
             else if (nowM < endM) state = "Waiting for the first check";
             else state = "No check was recorded";
+
+            // An approved request that covers this class, and a correction by IMS Personnel, show next to the state.
+            if (AttendanceExcuses.Find(approvedRequests, s.FacultyUserId, s.Id, dateText, s.End) is { } leave)
+                state += log is null ? $". Approved {FormRequestService.KindText(leave.Kind).ToLowerInvariant()}: you are excused"
+                                     : log.Status == AttendanceStatus.Absent ? $". Excused: approved {FormRequestService.KindText(leave.Kind).ToLowerInvariant()}" : "";
+            if (log?.CorrectedFrom is not null) state += $". Corrected by IMS Personnel (was {log.CorrectedFrom})";
 
             result.Add(new MyClassToday(s.Id, $"{s.SubjectCode} {s.SubjectTitle}".Trim(),
                 ScheduleRules.Range(s.Start, s.End), ScheduleRules.RoomLabel(room), log?.Status, state, checks));
