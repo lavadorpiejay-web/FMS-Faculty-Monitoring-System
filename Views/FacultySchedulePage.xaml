@@ -7,34 +7,18 @@
              xmlns:models="clr-namespace:FacultyMonitoring.Models"
              x:DataType="vm:FacultyScheduleViewModel"
              Title="My schedule">
-    <controls:DraggableScrollView>
+    <controls:DraggableScrollView x:Name="Scroller">
         <VerticalStackLayout Padding="20" Spacing="16">
             <Border Style="{StaticResource Card}" Padding="20">
               <VerticalStackLayout Spacing="12">
                 <Label Text="My classes" Style="{StaticResource SectionTitle}" />
                 <Label Text="Your encoded schedule is what READS checkers monitor." FontSize="13" TextColor="{StaticResource Gray600}" />
                 <Label Text="You have no classes encoded yet." FontSize="13" TextColor="{StaticResource Gray600}" IsVisible="{Binding HasNoClasses}" />
-                <controls:WeeklyTimetable Blocks="{Binding Timetable}" IsVisible="{Binding HasClasses}" />
-                <VerticalStackLayout Spacing="6" IsVisible="{Binding HasClasses}">
-                  <Label Text="Need a change? Tap the class:" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource DeepGreen}" />
-                  <VerticalStackLayout Spacing="6" BindableLayout.ItemsSource="{Binding ClassLabels}">
-                    <BindableLayout.ItemTemplate>
-                      <DataTemplate x:DataType="x:String">
-                        <Border Stroke="{StaticResource Gray200}" StrokeThickness="1" Padding="12,10">
-                          <Border.StrokeShape><RoundRectangle CornerRadius="10" /></Border.StrokeShape>
-                          <Label Text="{Binding .}" FontSize="14" />
-                          <Border.GestureRecognizers>
-                            <TapGestureRecognizer Command="{Binding Source={RelativeSource AncestorType={x:Type vm:FacultyScheduleViewModel}}, Path=PickClassCommand}"
-                                                  CommandParameter="{Binding .}" />
-                          </Border.GestureRecognizers>
-                        </Border>
-                      </DataTemplate>
-                    </BindableLayout.ItemTemplate>
-                  </VerticalStackLayout>
-                </VerticalStackLayout>
+                <Label Text="Need a change? Tap the class in the table below." FontSize="13" FontAttributes="Bold" TextColor="{StaticResource DeepGreen}" IsVisible="{Binding HasClasses}" />
+                <controls:WeeklyTimetable Blocks="{Binding Timetable}" IsVisible="{Binding HasClasses}" BlockTappedCommand="{Binding PickClassCommand}" />
               </VerticalStackLayout>
             </Border>
-            <Border Style="{StaticResource Card}" Padding="20">
+            <Border x:Name="RequestCard" Style="{StaticResource Card}" Padding="20">
               <VerticalStackLayout Spacing="12">
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
                   <Label Grid.Column="0" Text="{Binding RequestArrow}" FontSize="12" TextColor="{StaticResource ForestMid}" VerticalOptions="Center" />

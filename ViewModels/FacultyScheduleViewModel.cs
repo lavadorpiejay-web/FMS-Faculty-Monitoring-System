@@ -104,17 +104,22 @@ public partial class FacultyScheduleViewModel : PageViewModelBase
 
     /// <summary>What the form shows as the chosen class. The class is chosen by tapping it under My classes.</summary>
     public string SelectedClassText => string.IsNullOrEmpty(SelectedClass)
-        ? "No class chosen yet. Tap a class under My classes above."
+        ? "No class chosen yet. Tap a class in the timetable above."
         : SelectedClass!;
 
-    /// <summary>Tap a class under My classes: it becomes the class of the request and the form opens.</summary>
+    /// <summary>Raised after a class was chosen in the timetable, so the page can scroll to the request form.</summary>
+    public event Action? ClassPicked;
+
+    /// <summary>Tap a class block in the timetable: it becomes the class of the request and the form opens.</summary>
     [RelayCommand]
-    private void PickClass(string? label)
+    private void PickClass(TimetableBlock? block)
     {
-        if (string.IsNullOrEmpty(label)) return;
+        var schedule = block is null ? null : _mine.FirstOrDefault(s => s.Id == block.Id);
+        if (schedule is null) return;
         ClearMessages();
-        SelectedClass = label;
+        SelectedClass = ScheduleRules.ScheduleLabel(schedule);
         IsRequestOpen = true;
+        ClassPicked?.Invoke();
     }
 
     /// <summary>

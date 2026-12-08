@@ -10,6 +10,12 @@ public partial class FacultySchedulePage : ContentPage
     {
         InitializeComponent();
         BindingContext = _vm = vm;
+        // After a class is tapped in the timetable, bring the request form into view.
+        _vm.ClassPicked += async () =>
+        {
+            await Task.Delay(150);   // let the form expand first
+            await Scroller.ScrollToAsync(RequestCard);
+        };
     }
 
     protected override async void OnAppearing()

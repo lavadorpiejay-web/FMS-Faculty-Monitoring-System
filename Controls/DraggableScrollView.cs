@@ -23,6 +23,10 @@ public class DraggableScrollView : ContentView
     private double _dragStartThumbY;
     private View? _body;
 
+    /// <summary>Scrolls so that an element inside the content is in view.</summary>
+    public Task ScrollToAsync(Element element, ScrollToPosition position = ScrollToPosition.Start, bool animated = true)
+        => _scroll.ScrollToAsync(element, position, animated);
+
     public DraggableScrollView()
     {
         _scroll = new ScrollView
