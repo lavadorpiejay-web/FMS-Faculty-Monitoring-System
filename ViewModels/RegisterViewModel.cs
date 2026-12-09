@@ -233,13 +233,20 @@ public partial class RegisterViewModel : ObservableObject
 
             if (!result.Success) { ErrorMessage = result.Message; return; }
 
-            // The account exists but is not usable until the email is confirmed: send the code now.
+            // The account is not usable until the email is confirmed: send the code now.
             var user = result.User!;
             var send = await _verification.SendRegistrationCodeAsync(user.Id);
             if (send.Simulated)
                 await Shell.Current.DisplayAlertAsync("Simulated email (no mail account set up)", send.SimulatedMail, "OK");
             else if (!send.Success)
-                await Shell.Current.DisplayAlertAsync("Code not sent", send.Message + "\nYou can ask for a new code on the next screen.", "OK");
+            {
+                // No code reached the person, so the account must not exist: remove it and stay on this page, so they can fix the
+                // problem (mail settings, a typo in the email address) and register again with the same details.
+                await _auth.DiscardUnverifiedAsync(user.Id);
+                ErrorMessage = "The confirmation code could not be sent, so your account was NOT created. " + send.Message;
+                await Shell.Current.DisplayAlertAsync("Account not created", ErrorMessage, "OK");
+                return;
+            }
 
             await Shell.Current.GoToAsync($"../VerifyEmail?userId={Uri.EscapeDataString(user.Id)}");
         }

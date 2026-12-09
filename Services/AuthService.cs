@@ -10,6 +10,8 @@ public interface IAuthService
 
     /// <summary>Live check used by the Register screen: is this name, ID or email already registered?</summary>
     Task<DuplicateCheck> CheckDuplicatesAsync(string fullName, string sisId, string email);
+    /// <summary>Removes an account whose email was never confirmed (used when the confirmation code could not be sent).</summary>
+    Task DiscardUnverifiedAsync(string userId);
 
     /// <summary>Is the Chairperson (per department) or Dean (per school) seat already taken? Returns a warning, or "" if free.</summary>
     Task<string> CheckRoleOccupiedAsync(UserRole role, string? school, string? department);
@@ -119,9 +121,25 @@ public sealed class LocalAuthService : IAuthService
         catch (FormatException) { return false; }
     }
 
-    // A declined registration does not block the person from registering again.
+    // A declined registration does not block the person from registering again, and neither does one whose email
+    // was never confirmed: until the code is entered, the account does not really exist (it cannot sign in, is not
+    // sent for approval, and does not take the ID, email, name or a Chairperson/Dean seat).
     private static IEnumerable<UserAccount> Live(IEnumerable<UserAccount> users) =>
-        users.Where(u => u.Status != ApprovalStatus.Declined);
+        users.Where(u => u.Status != ApprovalStatus.Declined && u.EmailVerified);
+
+    public async Task DiscardUnverifiedAsync(string userId)
+    {
+        await _storage.InitializeAsync();
+        var users = await _storage.LoadAsync<UserAccount>(JsonStorageService.UsersFile);
+        if (users.RemoveAll(u => u.Id == userId && !u.EmailVerified) == 0) return;   // never removes a confirmed account
+        await _storage.SaveAsync(JsonStorageService.UsersFile, users);
+
+        var faculty = await _storage.LoadAsync<FacultyMember>(JsonStorageService.FacultyFile);
+        if (faculty.RemoveAll(f => f.UserId == userId) > 0) await _storage.SaveAsync(JsonStorageService.FacultyFile, faculty);
+
+        var codes = await _storage.LoadAsync<VerificationCode>(JsonStorageService.VerificationsFile);
+        if (codes.RemoveAll(c => c.UserId == userId) > 0) await _storage.SaveAsync(JsonStorageService.VerificationsFile, codes);
+    }
 
     public async Task<DuplicateCheck> CheckDuplicatesAsync(string fullName, string sisId, string email)
     {
@@ -212,8 +230,9 @@ public sealed class LocalAuthService : IAuthService
         await _storage.InitializeAsync();
         var all = await _storage.LoadAsync<UserAccount>(JsonStorageService.UsersFile);
 
-        // Someone whose earlier registration was declined may register again: drop the old declined record.
-        var declined = all.Where(u => u.Status == ApprovalStatus.Declined &&
+        // Someone whose earlier registration was declined, or whose email was never confirmed (no code received,
+        // app closed on the code screen...), may register again: drop the old record.
+        var declined = all.Where(u => (u.Status == ApprovalStatus.Declined || !u.EmailVerified) &&
             (u.SisId.Equals(sis, StringComparison.OrdinalIgnoreCase) || NormalizeEmail(u.Email) == email ||
              NormalizeName(u.FullName) == NormalizeName(name))).Select(u => u.Id).ToHashSet();
         var users = all.Where(u => !declined.Contains(u.Id)).ToList();
@@ -238,6 +257,12 @@ public sealed class LocalAuthService : IAuthService
         };
         users.Add(user);
         await _storage.SaveAsync(JsonStorageService.UsersFile, users);
+
+        if (declined.Count > 0)   // their old, unused confirmation codes go too
+        {
+            var codes = await _storage.LoadAsync<VerificationCode>(JsonStorageService.VerificationsFile);
+            if (codes.RemoveAll(c => declined.Contains(c.UserId)) > 0) await _storage.SaveAsync(JsonStorageService.VerificationsFile, codes);
+        }
 
         var faculty = await _storage.LoadAsync<FacultyMember>(JsonStorageService.FacultyFile);
         var removed = faculty.RemoveAll(f => f.UserId is not null && declined.Contains(f.UserId));
