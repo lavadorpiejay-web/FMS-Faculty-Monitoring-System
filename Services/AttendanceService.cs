@@ -27,12 +27,25 @@ public sealed class AttendanceService
     private readonly ClockService _clock;
     private readonly AuditService _audit;
 
-    public AttendanceService(JsonStorageService storage, SessionService session, ClockService clock, AuditService audit)
+    public AttendanceService(JsonStorageService storage, SessionService session, ClockService clock, AuditService audit, NotificationService notifications)
     {
         _storage = storage;
         _session = session;
         _clock = clock;
         _audit = audit;
+        _notifications = notifications;
+    }
+
+    private readonly NotificationService _notifications;
+
+    // Tells IMS Personnel, the READS who checked, and the Faculty member.
+    private async Task AlertAsync(UserAccount me, string facultyUserId, string title, string message)
+    {
+        var n = new AppNotification { Category = NotificationService.ForIms, Title = title, Message = message };
+        await _notifications.NotifyAsync(n with { RecipientRole = UserRole.ImsPersonnel });
+        await _notifications.NotifyAsync(n with { RecipientUserId = me.Id, Category = NotificationService.ForChecker });
+        if (facultyUserId.Length > 0)
+            await _notifications.NotifyAsync(n with { RecipientUserId = facultyUserId, Category = NotificationService.ForRequester, RequestId = "R-alert" });
     }
 
     private UserAccount? Reads => _session.CurrentUser is { Role: UserRole.ReadsScholar } u ? u : null;
@@ -342,6 +355,8 @@ public sealed class AttendanceService
         };
         await _storage.SaveAsync(JsonStorageService.AttendanceFile, logs);
         if (!inRoom) await AddIrregularityAsync(me, IrregularityKind.FacultyNotInRoom, s, room, null, notes, now, false, "");
+        if (status != AttendanceStatus.Present)
+            await AlertAsync(me, s.FacultyUserId, $"Recorded {status}", $"{s.FacultyName}: {s.SubjectCode} on {dateText}.");
         return new OperationResult(true, $"{s.SubjectCode} ({s.FacultyName}) recorded as {status}.");
     }
 
@@ -479,6 +494,7 @@ public sealed class AttendanceService
             CheckerUserId = me.Id, CheckerName = me.FullName, TimestampUtc = DateTime.UtcNow
         });
         await _storage.SaveAsync(JsonStorageService.IrregularitiesFile, list);
+        await AlertAsync(me, "", "Attendance irregularity", $"{s.FacultyName}: {ScheduleRules.ScheduleLabel(s)} ({kind}).");
     }
 
     public async Task<OperationResult> ReportAsync(IrregularityKind kind, string scheduleId, string? observedRoomId, string notes, string observedPerson = "")

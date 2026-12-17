@@ -32,6 +32,32 @@ public sealed class JsonStorageService
         Converters = { new JsonStringEnumConverter() }
     };
 
+    private static readonly byte[] Magic = "FMS1"u8.ToArray();
+    private byte[]? _key;
+
+    // The key lives in the phone's secure storage (Android Keystore), not beside the data.
+    private async Task<byte[]> KeyAsync()
+    {
+        if (_key is not null) return _key;
+        var saved = await SecureStorage.Default.GetAsync("fms.datakey");
+        if (saved is null)
+        {
+            saved = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+            await SecureStorage.Default.SetAsync("fms.datakey", saved);
+        }
+        return _key = Convert.FromBase64String(saved);
+    }
+
+    private async Task<byte[]> EncryptAsync(byte[] plain)
+    {
+        var result = new byte[32 + plain.Length];
+        Magic.CopyTo(result, 0);
+        System.Security.Cryptography.RandomNumberGenerator.Fill(result.AsSpan(4, 12));
+        using var aes = new System.Security.Cryptography.AesGcm(await KeyAsync(), 16);
+        aes.Encrypt(result.AsSpan(4, 12), plain, result.AsSpan(32), result.AsSpan(16, 16));
+        return result;
+    }
+
     private readonly SemaphoreSlim _gate = new(1, 1);
     private bool _initialized;
 
@@ -75,8 +101,16 @@ public sealed class JsonStorageService
 
     public async Task<List<T>> LoadAsync<T>(string file)
     {
-        await using var stream = File.OpenRead(PathOf(file));
-        return await JsonSerializer.DeserializeAsync<List<T>>(stream, Options) ?? new List<T>();
+        var data = await File.ReadAllBytesAsync(PathOf(file));
+        if (data.AsSpan().StartsWith(Magic))
+        {
+            // layout: magic, 12-byte nonce, 16-byte tag, cipher text
+            var plain = new byte[data.Length - 32];
+            using var aes = new System.Security.Cryptography.AesGcm(await KeyAsync(), 16);
+            aes.Decrypt(data.AsSpan(4, 12), data.AsSpan(32), data.AsSpan(16, 16), plain);
+            data = plain;
+        }
+        return JsonSerializer.Deserialize<List<T>>(data.AsSpan(), Options) ?? new List<T>();
     }
 
     public async Task SaveAsync<T>(string file, List<T> items)
@@ -91,7 +125,9 @@ public sealed class JsonStorageService
     {
         var path = PathOf(file);
         var temp = path + ".tmp";
-        await File.WriteAllTextAsync(temp, JsonSerializer.Serialize(items, Options));
+        var data = JsonSerializer.SerializeToUtf8Bytes(items, Options);
+        if (file is AttendanceFile or IrregularitiesFile or RemarksFile) data = await EncryptAsync(data);
+        await File.WriteAllBytesAsync(temp, data);
         File.Move(temp, path, overwrite: true);
     }
 }
