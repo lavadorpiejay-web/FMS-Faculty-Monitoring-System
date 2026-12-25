@@ -9,9 +9,11 @@ public partial class AppShell : Shell
     private readonly NotificationService _notifications;
     private readonly LocalAlertService _alerts;
     private readonly AttendanceReportService _reports;
+    private readonly AuditService _audit;
 
-    public AppShell(SessionService session, NotificationService notifications, LocalAlertService alerts, AttendanceReportService reports)
+    public AppShell(SessionService session, NotificationService notifications, LocalAlertService alerts, AttendanceReportService reports, AuditService audit)
     {
+        _audit = audit;
         _reports = reports;
         InitializeComponent();
         _session = session;
@@ -63,6 +65,7 @@ public partial class AppShell : Shell
     public async Task SignOutAsync()
     {
         _alerts.CancelReminders();                    // before the session ends
+        try { await _audit.LogAsync("Signed out", ""); } catch (Exception) { }
         _session.End();
         LoginItem.IsVisible = true;
         await GoToAsync("//Login");

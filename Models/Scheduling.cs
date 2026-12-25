@@ -6,7 +6,7 @@ public enum AttendanceStatus { Present, Late, Absent }
 public enum ChangeKind { Schedule, Room, RoomUse }
 public enum ChangeStatus { Pending, Approved, Declined, Applied, Withdrawn }
 // DifferentInstructor was added last so reports saved before it keep their meaning.
-public enum IrregularityKind { FacultyNotInRoom, UnapprovedRoom, OutsideAssignment, DifferentInstructor }
+public enum IrregularityKind { FacultyNotInRoom, UnapprovedRoom, OutsideAssignment, DifferentInstructor, MissedCheck }
 
 /// <summary>One weekly class: who teaches what, where and when. Times are "HH:mm" (24 hour) text.</summary>
 public sealed record ClassSchedule

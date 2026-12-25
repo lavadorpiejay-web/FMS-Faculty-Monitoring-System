@@ -9,9 +9,11 @@ public partial class LoginViewModel : ObservableObject
     private readonly IAuthService _auth;
     private readonly SessionService _session;
     private readonly JsonStorageService _storage;
+    private readonly AuditService _audit;
 
-    public LoginViewModel(IAuthService auth, SessionService session, JsonStorageService storage)
+    public LoginViewModel(IAuthService auth, SessionService session, JsonStorageService storage, AuditService audit)
     {
+        _audit = audit;
         _auth = auth;
         _session = session;
         _storage = storage;
@@ -78,6 +80,7 @@ public partial class LoginViewModel : ObservableObject
             if (!result.Success || result.User is null)
             {
                 ErrorMessage = result.Message;
+                await _audit.LogAsync("Sign-in failed", SisId.Trim());
                 // Right password but the email was never confirmed: go enter (or re-request) the code.
                 if (result.Issue == Models.AuthIssue.EmailNotVerified && result.User is not null)
                     await Shell.Current.GoToAsync($"VerifyEmail?userId={Uri.EscapeDataString(result.User.Id)}");
@@ -85,6 +88,7 @@ public partial class LoginViewModel : ObservableObject
             }
 
             _session.Start(result.User);
+            await _audit.LogAsync("Signed in", result.User.Role.ToString());
             await ((AppShell)Shell.Current).EnterRoleAsync(result.User.Role);
         }
         finally { IsBusy = false; }

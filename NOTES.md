@@ -348,3 +348,6 @@ Reports page (toolbar "Reports"), alerts for Late/Absent/irregularity, attendanc
 
 ## Update 2026-12-17 (b)
 IMS Classrooms screen (toolbar "Classrooms": add, rename, remove, audited; removal blocked while schedules or change requests use the room). READS school assign/clear now audited. Monitoring area stays derived from each subject's classroom. Not compiled yet.
+
+## Update 2026-12-17 (c)
+Chair/Dean get irregularity alerts and an irregularities section in Reports. MissedCheckService (on sign-in and when Reports opens) files a flagged "Assigned check not done" report and alerts IMS and the READS. Audit now covers sign-in, sign-out, failed sign-in, first and end checks. Not compiled yet.

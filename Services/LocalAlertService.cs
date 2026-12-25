@@ -20,9 +20,11 @@ public sealed class LocalAlertService
     private readonly JsonStorageService _storage;
     private readonly SessionService _session;
     private readonly NotificationService _notifications;
+    private readonly MissedCheckService _missed;
 
-    public LocalAlertService(JsonStorageService storage, SessionService session, NotificationService notifications)
+    public LocalAlertService(JsonStorageService storage, SessionService session, NotificationService notifications, MissedCheckService missed)
     {
+        _missed = missed;
         _storage = storage;
         _session = session;
         _notifications = notifications;
@@ -33,6 +35,7 @@ public sealed class LocalAlertService
     {
         var me = _session.CurrentUser;
         if (me is null) return;
+        await _missed.SweepAsync();   // classes whose check was never done
         try
         {
             if (!await EnsurePermissionAsync()) return;

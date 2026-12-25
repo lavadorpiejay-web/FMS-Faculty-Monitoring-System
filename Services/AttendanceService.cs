@@ -315,6 +315,7 @@ public sealed class AttendanceService
             });
             await _storage.SaveAsync(JsonStorageService.AttendanceFile, logs);
             if (!inRoom) await AddIrregularityAsync(me, IrregularityKind.FacultyNotInRoom, s, room, null, notes, now, false, "");
+            await _audit.LogAsync("First check logged", $"{s.FacultyName}, {ScheduleRules.ScheduleLabel(s)}, {dateText}: {(inRoom ? "in the room" : "not in the room")}");
             return new OperationResult(true, inRoom
                 ? $"First check saved: {s.FacultyName} is in the room. Do the end check from {Hm(endOpen)}."
                 : $"First check saved: {s.FacultyName} is not in the room. Do the end check from {Hm(endOpen)}.");
@@ -355,6 +356,7 @@ public sealed class AttendanceService
         };
         await _storage.SaveAsync(JsonStorageService.AttendanceFile, logs);
         if (!inRoom) await AddIrregularityAsync(me, IrregularityKind.FacultyNotInRoom, s, room, null, notes, now, false, "");
+        await _audit.LogAsync("End check logged", $"{s.FacultyName}, {ScheduleRules.ScheduleLabel(s)}, {dateText}: {status}");
         if (status != AttendanceStatus.Present)
             await AlertAsync(me, s.FacultyUserId, $"Recorded {status}", $"{s.FacultyName}: {s.SubjectCode} on {dateText}.");
         return new OperationResult(true, $"{s.SubjectCode} ({s.FacultyName}) recorded as {status}.");
@@ -495,6 +497,11 @@ public sealed class AttendanceService
         });
         await _storage.SaveAsync(JsonStorageService.IrregularitiesFile, list);
         await AlertAsync(me, "", "Attendance irregularity", $"{s.FacultyName}: {ScheduleRules.ScheduleLabel(s)} ({kind}).");
+        // The Chairperson of the department and the Dean of the school oversee irregularities too.
+        var unit = new AppNotification { Category = NotificationService.ForRemark, Title = "Attendance irregularity", RecipientSchool = s.School,
+            Message = $"{s.FacultyName}: {ScheduleRules.ScheduleLabel(s)} ({kind}). See Reports." };
+        await _notifications.NotifyAsync(unit with { RecipientRole = UserRole.Chairperson, RecipientDepartment = s.Department });
+        await _notifications.NotifyAsync(unit with { RecipientRole = UserRole.Dean });
     }
 
     public async Task<OperationResult> ReportAsync(IrregularityKind kind, string scheduleId, string? observedRoomId, string notes, string observedPerson = "")

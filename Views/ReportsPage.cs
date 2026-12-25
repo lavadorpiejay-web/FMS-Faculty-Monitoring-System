@@ -15,9 +15,12 @@ public sealed class ReportsPage : ContentPage
     private readonly Label _output = new();
     private List<AttendanceLog> _all = new();
     private List<FormRequest> _approved = new();
+    private List<IrregularityReport> _irregular = new();
+    private readonly MissedCheckService _missed;
 
-    public ReportsPage(JsonStorageService storage, SessionService session)
+    public ReportsPage(JsonStorageService storage, SessionService session, MissedCheckService missed)
     {
+        _missed = missed;
         _storage = storage;
         _session = session;
         Title = "Reports";
@@ -49,6 +52,16 @@ public sealed class ReportsPage : ContentPage
         var me = _session.CurrentUser;
         if (me is null) return;
         await _storage.InitializeAsync();
+        await _missed.SweepAsync();
+        var schedules = (await _storage.LoadAsync<ClassSchedule>(JsonStorageService.SchedulesFile)).ToDictionary(s => s.Id);
+        _irregular = (await _storage.LoadAsync<IrregularityReport>(JsonStorageService.IrregularitiesFile)).Where(r => me.Role switch
+        {
+            UserRole.ImsPersonnel => true,
+            UserRole.Dean => schedules.TryGetValue(r.ScheduleId, out var s1) && s1.School == me.School,
+            UserRole.Chairperson => schedules.TryGetValue(r.ScheduleId, out var s2) && s2.School == me.School && s2.Department == me.Department,
+            UserRole.ReadsScholar => r.CheckerUserId == me.Id,
+            _ => false
+        }).ToList();
         _all = (await _storage.LoadAsync<AttendanceLog>(JsonStorageService.AttendanceFile)).Where(l => me.Role switch
         {
             UserRole.ImsPersonnel => true,
@@ -85,6 +98,15 @@ public sealed class ReportsPage : ContentPage
         return $"Present {N(AttendanceStatus.Present)}, Late {N(AttendanceStatus.Late)}, Absent {N(AttendanceStatus.Absent)}, Excused {list.Count(Excused)}";
     }
 
+    private static string KindText(IrregularityKind k) => k switch
+    {
+        IrregularityKind.FacultyNotInRoom => "Faculty not in room",
+        IrregularityKind.UnapprovedRoom => "Unapproved room",
+        IrregularityKind.DifferentInstructor => "Different instructor",
+        IrregularityKind.MissedCheck => "Assigned check not done",
+        _ => "Outside assignment"
+    };
+
     private string Build()
     {
         var from = ScheduleRules.DateText((DateTime)_from.Date);
@@ -93,7 +115,12 @@ public sealed class ReportsPage : ContentPage
             && Match(_faculty, l.FacultyName) && Match(_department, l.Department) && Match(_room, l.RoomLabel)
             && Match(_subject, l.SubjectCode) && Match(_status, l.Status.ToString()) && Match(_checker, l.CheckerName))
             .OrderByDescending(l => l.Date).ThenBy(l => l.ScheduledStart).ToList();
-        if (rows.Count == 0) return "No records match these filters.";
+        var irr = _irregular.Where(r => string.CompareOrdinal(r.Date, from) >= 0 && string.CompareOrdinal(r.Date, to) <= 0
+            && Match(_faculty, r.FacultyName) && Match(_checker, r.CheckerName)).OrderByDescending(r => r.Date).ToList();
+        var irrText = "\n\nIRREGULARITIES AND MISSED CHECKS (" + irr.Count + ")\n" + (irr.Count == 0 ? "None" : string.Join("\n",
+            irr.GroupBy(r => r.Kind).Select(g => $"{KindText(g.Key)}: {g.Count()}")) + "\n" + string.Join("\n", irr.Take(100).Select(r =>
+            $"{r.Date} {r.FacultyName}, {r.ScheduleLabel}: {KindText(r.Kind)}" + (r.CheckerName.Length > 0 ? $" (READS {r.CheckerName})" : ""))));
+        if (rows.Count == 0) return "No attendance records match these filters." + irrText;
 
         var weeks = rows.GroupBy(l => AttendanceReportService.WeekStartOf(DateTime.Parse(l.Date, System.Globalization.CultureInfo.InvariantCulture)))
             .OrderBy(g => g.Key).Select(g => $"{AttendanceReportService.WeekLabel(g.Key)}: {Counts(g)}");
@@ -103,7 +130,7 @@ public sealed class ReportsPage : ContentPage
         return $"ATTENDANCE REPORT {from} to {to}\n{rows.Count} records\n{Counts(rows)}"
             + $"\n\nWEEKLY TREND\n{string.Join("\n", weeks)}"
             + $"\n\nFREQUENT LATE OR ABSENT (3 or more)\n{(frequent.Count > 0 ? string.Join("\n", frequent) : "None")}"
-            + "\n\nRECORDS\n" + string.Join("\n", rows.Take(200).Select(l =>
+            + irrText + "\n\nRECORDS\n" + string.Join("\n", rows.Take(200).Select(l =>
                 $"{l.Date} {l.FacultyName}, {l.SubjectCode}, {l.RoomLabel}: {(Excused(l) ? "Excused" : l.Status.ToString())}"));
     }
 }

@@ -123,6 +123,7 @@ public partial class MasterViewModel : PageViewModelBase
                 IrregularityKind.FacultyNotInRoom => "Faculty not in assigned room",
                 IrregularityKind.UnapprovedRoom => "Class held in an unapproved room",
                 IrregularityKind.DifferentInstructor => "Someone else is teaching the class",
+                IrregularityKind.MissedCheck => "Assigned check was not done",
                 _ => "Entry outside assignment"
             };
             var room = r.ObservedRoom.Length > 0 ? $" | seen in {r.ObservedRoom}" : "";
