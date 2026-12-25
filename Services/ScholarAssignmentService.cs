@@ -105,6 +105,9 @@ public sealed class ScholarAssignmentService
             if (droppedClasses > 0) await _storage.SaveAsync(JsonStorageService.CheckAssignmentsFile, all);
         }
 
+        await _audit.LogAsync(school.Length == 0 ? "READS school assignment removed" : "READS school assigned",
+            $"{name}: {(school.Length == 0 ? "no school" : school)}" + (droppedClasses > 0 ? $"; {droppedClasses} class assignment(s) removed" : ""));
+
         // Bell: tell the Scholar about the new assignment.
         await _notifications.NotifyAsync(new AppNotification
         {

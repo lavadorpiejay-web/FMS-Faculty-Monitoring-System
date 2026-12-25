@@ -345,3 +345,6 @@ Implements the role requirements of `Branianola_Lavador_75_.pdf`. **Not compiled
 
 ## Update 2026-12-17 (requirements PDF 100%)
 Reports page (toolbar "Reports"), alerts for Late/Absent/irregularity, attendance files encrypted at rest (key in SecureStorage). Not compiled yet.
+
+## Update 2026-12-17 (b)
+IMS Classrooms screen (toolbar "Classrooms": add, rename, remove, audited; removal blocked while schedules or change requests use the room). READS school assign/clear now audited. Monitoring area stays derived from each subject's classroom. Not compiled yet.

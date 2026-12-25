@@ -94,6 +94,8 @@ public static class MauiProgram
         builder.Services.AddTransient<ApprovalsHomePage>();
         builder.Services.AddTransient<NotificationsPage>();
         builder.Services.AddTransient<ReportsPage>();
+        builder.Services.AddTransient<ClassroomsPage>();
+        builder.Services.AddSingleton<ClassroomService>();
         builder.Services.AddTransient<SchedulesPage>();
         builder.Services.AddTransient<RoomsPage>();
         builder.Services.AddTransient<DutyPage>();

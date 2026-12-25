@@ -20,6 +20,7 @@ public partial class AppShell : Shell
         Routing.RegisterRoute("Register", typeof(Views.RegisterPage));
         Routing.RegisterRoute("VerifyEmail", typeof(Views.VerifyEmailPage));
         Routing.RegisterRoute("ForgotPassword", typeof(Views.ForgotPasswordPage));
+        Routing.RegisterRoute("Classrooms", typeof(Views.ClassroomsPage));
         Routing.RegisterRoute("Reports", typeof(Views.ReportsPage));
         Routing.RegisterRoute("Notifications", typeof(Views.NotificationsPage));
         Routing.RegisterRoute("ReadsScholarPerson", typeof(Views.PersonDetailPage));   // READS Directory: one person
@@ -33,6 +34,8 @@ public partial class AppShell : Shell
         if (!_session.IsAuthenticated) return;
         if (CurrentPage is not ContentPage page || page is Views.NotificationsPage) return;
         if (GetTitleView(page) is not null) return;
+        if (_session.Role == UserRole.ImsPersonnel && page is not Views.ClassroomsPage)
+            page.ToolbarItems.Add(new ToolbarItem("Classrooms", null, async () => await GoToAsync("Classrooms")));
         if (_session.Role != UserRole.Faculty && page is not Views.ReportsPage)
             page.ToolbarItems.Add(new ToolbarItem("Reports", null, async () => await GoToAsync("Reports")));
         SetTitleView(page, new Controls.NotificationTitleView(page, _notifications));

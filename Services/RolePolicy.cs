@@ -28,6 +28,7 @@ public static class RolePolicy
         // Only when signed out.
         if (first is "Login" or "Register" or "VerifyEmail" or "ForgotPassword") return role is null;
         if (first == "Notifications") return role is not null;
+        if (first == "Classrooms") return role == UserRole.ImsPersonnel;
         if (first == "Reports") return role is not null && role != UserRole.Faculty;
         return role is not null && first.StartsWith(role.Value.ToString(), StringComparison.Ordinal);
     }
