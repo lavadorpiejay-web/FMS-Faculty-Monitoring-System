@@ -17,4 +17,6 @@ public partial class ReadsHomePage : ContentPage
         base.OnAppearing();
         await _vm.LoadAsync();
     }
+
+    private async void OnOpenReports(object? sender, EventArgs e) => await Shell.Current.GoToAsync("Reports");
 }

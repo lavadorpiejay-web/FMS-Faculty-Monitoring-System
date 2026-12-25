@@ -9,6 +9,7 @@
              Title="Classrooms">
     <controls:DraggableScrollView>
         <VerticalStackLayout Padding="20" Spacing="16">
+            <Button Text="Manage classroom records (add, rename, remove)" Style="{StaticResource OutlineButton}" Clicked="OnOpenClassrooms" />
             <Border Style="{StaticResource Card}" Padding="20">
               <VerticalStackLayout Spacing="12">
                 <Label Text="Day and time" Style="{StaticResource SectionTitle}" />

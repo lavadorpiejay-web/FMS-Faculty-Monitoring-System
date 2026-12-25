@@ -18,6 +18,7 @@
             <BoxView HeightRequest="4" Color="{StaticResource Gold}" />
 
             <VerticalStackLayout Padding="20" Spacing="16">
+                <Button Text="Attendance reports and trends" Style="{StaticResource OutlineButton}" Clicked="OnOpenReports" />
                 <Border Style="{StaticResource Card}" Padding="20">
                   <VerticalStackLayout Spacing="12">
                     <Label Text="My duty hours today" Style="{StaticResource SectionTitle}" />

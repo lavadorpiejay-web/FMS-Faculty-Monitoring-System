@@ -75,16 +75,16 @@ public sealed class ChangeRequestService
     /// the old time, so they are told the new room (room change) or the new day and time (schedule change).
     /// Returns how many checkers were notified.
     /// </summary>
-    private async Task<int> NotifyCheckersAsync(ChangeRequest request, ClassSchedule before, ClassSchedule after, IReadOnlyList<Classroom> rooms)
+    private async Task<(int Told, List<string> Replace)> NotifyCheckersAsync(ChangeRequest request, ClassSchedule before, ClassSchedule after, IReadOnlyList<Classroom> rooms)
     {
         var users = await _storage.LoadAsync<UserAccount>(JsonStorageService.UsersFile);
         var vacancies = await _storage.LoadAsync<VacantSlot>(JsonStorageService.VacanciesFile);
         var assignments = await _storage.LoadAsync<CheckAssignment>(JsonStorageService.CheckAssignmentsFile);
-        var scholars = users.Where(u => u.IsUsable && u.Role == UserRole.ReadsScholar
-            && assignments.Any(a => a.ReadsUserId == u.Id && a.ScheduleId == before.Id)).ToList();
+        var mine = assignments.Where(a => a.ScheduleId == before.Id).ToList();
+        var newRoomRecord = rooms.FirstOrDefault(r => r.Id == after.ClassroomId);
 
         var oldRoom = ScheduleRules.RoomLabel(rooms.FirstOrDefault(r => r.Id == before.ClassroomId));
-        var newRoom = ScheduleRules.RoomLabel(rooms.FirstOrDefault(r => r.Id == after.ClassroomId));
+        var newRoom = ScheduleRules.RoomLabel(newRoomRecord);
         var subject = $"{after.SubjectCode} - {after.SubjectTitle} ({after.FacultyName})";
 
         string title, message;
@@ -99,19 +99,69 @@ public sealed class ChangeRequestService
             message = $"{subject}\nWas: {before.Day} {ScheduleRules.Range(before.Start, before.End)}, {oldRoom}\nNow: {after.Day} {ScheduleRules.Range(after.Start, after.End)}, {newRoom}\nApproved by {(request.ApproverRole == UserRole.Dean ? "the Dean" : "the Chairperson")} and IMS Personnel.";
         }
 
+        // Only a READS whose work time and assigned building and floor still fit the changed class is told.
+        // For anyone else the assignment is released and IMS Personnel must find a replacement.
         var told = 0;
-        foreach (var u in scholars)
+        var replace = new List<string>();
+        foreach (var a in mine)
         {
-            var fits = vacancies.Any(v => v.ReadsUserId == u.Id && v.Day == after.Day && ScheduleRules.Overlaps(v.Start, v.End, after.Start, after.End));
+            var u = users.FirstOrDefault(x => x.Id == a.ReadsUserId && x.IsUsable);
+            if (u is null) continue;
+            var fitsTime = vacancies.Any(v => v.ReadsUserId == u.Id && v.Day == after.Day && ScheduleRules.Contains(v.Start, v.End, after.Start, after.End));
+            var fitsArea = newRoomRecord is not null && newRoomRecord.Building == a.Building && newRoomRecord.Floor == a.Floor;
+            if (fitsTime && fitsArea)
+            {
+                await _notifications.NotifyAsync(new AppNotification
+                {
+                    RecipientUserId = u.Id, Category = NotificationService.ForChecker, RequestId = request.Id, Title = title, Message = message
+                });
+                told++;
+            }
+            else
+            {
+                assignments.Remove(a);
+                replace.Add(u.FullName);
+            }
+        }
+        if (replace.Count > 0)
+        {
+            await _storage.SaveAsync(JsonStorageService.CheckAssignmentsFile, assignments);
             await _notifications.NotifyAsync(new AppNotification
             {
-                RecipientUserId = u.Id, Category = NotificationService.ForChecker, RequestId = request.Id,
-                Title = title,
-                Message = fits ? message : message + "\nThe new time is outside your work times, so IMS Personnel will assign the class again."
+                RecipientRole = UserRole.ImsPersonnel, Category = NotificationService.ForIms, RequestId = request.Id,
+                Title = $"Replacement checker needed: {after.SubjectCode}",
+                Message = $"{subject}\nNow {after.Day} {ScheduleRules.Range(after.Start, after.End)}, {newRoom}. Outside the work time or assigned floor of {string.Join(", ", replace)}. Assign another READS on the Assign tab."
             });
-            told++;
         }
-        return told;
+        return (told, replace);
+    }
+
+    /// <summary>The meeting days a class belongs to: Tuesday and Thursday, Monday Wednesday and Friday, or a single day (Saturday).</summary>
+    public static DayOfWeek[] PatternDays(DayOfWeek day) => day switch
+    {
+        DayOfWeek.Tuesday or DayOfWeek.Thursday => new[] { DayOfWeek.Tuesday, DayOfWeek.Thursday },
+        DayOfWeek.Monday or DayOfWeek.Wednesday or DayOfWeek.Friday => new[] { DayOfWeek.Monday, DayOfWeek.Wednesday, DayOfWeek.Friday },
+        _ => new[] { day }
+    };
+
+    private static string PatternText(DayOfWeek[] days) =>
+        days.Length == 1 ? days[0].ToString() : string.Join(", ", days.Take(days.Length - 1)) + " and " + days[^1];
+
+    private static string? ValidateDates(DayOfWeek day, string affectedDate)
+    {
+        var pattern = PatternDays(day);
+        var dates = affectedDate.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+        if (dates.Count != pattern.Length)
+            return $"Give {pattern.Length} date{(pattern.Length == 1 ? "" : "s")} for this class: one for each of {PatternText(pattern)}.";
+        if (dates.Distinct().Count() != dates.Count) return "Each date must be different.";
+        foreach (var d in dates)
+        {
+            if (!DateTime.TryParseExact(d, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var parsed))
+                return "One of the dates is not valid.";
+            if (parsed.Date < DateTime.Today) return "The dates the change is needed for cannot be in the past.";
+            if (!pattern.Contains(parsed.DayOfWeek)) return $"{RemarkService.DateText(d)} is not a {PatternText(pattern)}.";
+        }
+        return null;
     }
 
     private static OperationResult Fail(string message) => new(false, message);
@@ -163,14 +213,14 @@ public sealed class ChangeRequestService
         if (me is null || me.Role is not (UserRole.Faculty or UserRole.Chairperson)) return Fail("Only Faculty and Chairpersons can submit change requests.");
         reason = reason.Trim();
         if (reason.Length == 0) return Fail("Give a short reason for the request.");
-        if (affectedDate.Length > 0 && string.CompareOrdinal(affectedDate, ScheduleRules.DateText(DateTime.Today)) < 0)
-            return Fail("The date the change is needed for cannot be in the past.");
         if ((attachments?.Count ?? 0) > AttachmentService.MaxPerItem) return Fail($"Attach at most {AttachmentService.MaxPerItem} documents.");
 
         await _storage.InitializeAsync();
         var schedules = await _storage.LoadAsync<ClassSchedule>(JsonStorageService.SchedulesFile);
         var s = schedules.FirstOrDefault(x => x.Id == scheduleId && x.FacultyUserId == me.Id);
         if (s is null) return Fail("Choose one of your classes.");
+        var datesError = ValidateDates(s.Day, affectedDate);
+        if (datesError is not null) return Fail(datesError);
 
         var requests = await LoadAsync();
         if (requests.Any(r => r.ScheduleId == s.Id && r.Kind == kind && r.Status is ChangeStatus.Pending or ChangeStatus.Approved))
@@ -404,11 +454,6 @@ public sealed class ChangeRequestService
         var kind = request.Kind == ChangeKind.Room ? "Room change" : "Schedule change";
         var message = $"{request.Summary}\nApproved by {by} {approver.FullName}. Check the availability, apply it to the master schedule, and adjust the checkers.";
         if (impact.Length > 0) message += "\n" + impact;
-        await _notifications.NotifyAsync(new AppNotification
-        {
-            RecipientRole = UserRole.ImsPersonnel, Category = NotificationService.ForIms, RequestId = request.Id,
-            Title = $"{kind} approved: {request.RequesterName}, {request.ScheduleLabel}", Message = message
-        });
     }
 
     // ------------------------------------------------------------------- IMS
@@ -492,23 +537,13 @@ public sealed class ChangeRequestService
         schedules[si] = after;
         await _storage.SaveAsync(JsonStorageService.SchedulesFile, schedules);
 
-        // The class may have moved to another floor: keep the checkers' assigned floor in step with the new room.
-        var newRoom = rooms.FirstOrDefault(r => r.Id == after.ClassroomId);
-        if (newRoom is not null)
-        {
-            var assigned = await _storage.LoadAsync<CheckAssignment>(JsonStorageService.CheckAssignmentsFile);
-            var moved = false;
-            for (var k = 0; k < assigned.Count; k++)
-                if (assigned[k].ScheduleId == after.Id && (assigned[k].Building != newRoom.Building || assigned[k].Floor != newRoom.Floor))
-                { assigned[k] = assigned[k] with { Building = newRoom.Building, Floor = newRoom.Floor }; moved = true; }
-            if (moved) await _storage.SaveAsync(JsonStorageService.CheckAssignmentsFile, assigned);
-        }
-
         requests[ri] = request with { Status = ChangeStatus.Applied, AppliedUtc = DateTime.UtcNow, AppliedByName = me.FullName };
         await _storage.SaveAsync(JsonStorageService.RequestsFile, requests);
         await _audit.LogAsync("Change applied", $"{before.FacultyName}: {ScheduleRules.ScheduleLabel(before)} now {ScheduleRules.ScheduleLabel(after)} in {ScheduleRules.RoomLabel(rooms.FirstOrDefault(r => r.Id == after.ClassroomId))}");
 
         await _notifications.MarkRequestHandledAsync(request.Id, NotificationService.ForIms);
+        var requesterRole = (await _storage.LoadAsync<UserAccount>(JsonStorageService.UsersFile)).FirstOrDefault(u => u.Id == request.RequesterUserId)?.Role;
+        if (requesterRole != UserRole.Chairperson)
         await _notifications.NotifyAsync(new AppNotification
         {
             RecipientUserId = request.RequesterUserId, Category = NotificationService.ForRequester, RequestId = request.Id,
@@ -517,9 +552,10 @@ public sealed class ChangeRequestService
         });
 
         // Checkers (READS Scholars) of this school whose work times touch the class before or after the change get a bell notice.
-        var told = await NotifyCheckersAsync(request, before, after, rooms);
+        var (told, replace) = await NotifyCheckersAsync(request, before, after, rooms);
         var message = $"Applied: {before.SubjectCode} ({before.FacultyName}) updated."
             + (told > 0 ? $" {told} READS checker{(told == 1 ? " was" : "s were")} notified." : " No READS checker is assigned to this class, so no checker was notified.");
+        if (replace.Count > 0) message += $" {string.Join(", ", replace)} can no longer check it (new time or room is outside their work time or assigned floor). Find a replacement on the Assign tab.";
         var impact = await CheckerImpactAsync(before, after);
         if (impact.Length > 0) message += " " + impact;
         return new OperationResult(true, message);

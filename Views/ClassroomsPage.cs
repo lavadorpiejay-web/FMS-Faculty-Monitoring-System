@@ -15,7 +15,7 @@ public sealed class ClassroomsPage : ContentPage
     public ClassroomsPage(ClassroomService service)
     {
         _service = service;
-        Title = "Classrooms";
+        Title = "Manage classrooms";
         _building.ItemsSource = CampusLayout.MainCampus.Where(b => b.Enabled).Select(b => b.Code).ToList();
         _building.SelectedIndexChanged += (_, _) =>
         {

@@ -111,7 +111,7 @@ public partial class ApprovalsHomeViewModel : PageViewModelBase
                 var by = r.ApproverRole == UserRole.Dean ? "Dean" : "Chairperson";
                 var check = await _changes.GetAvailabilityNoteAsync(r);
                 Requests.Add(new RequestRow(r.Id, $"{r.RequesterName}: {r.ScheduleLabel}",
-                    $"{r.Summary}\nReason: {r.Reason}" + (r.AffectedDate.Length > 0 ? $"\nFor: {RemarkService.DateText(r.AffectedDate)}" : "")
+                    $"{r.Summary}\nReason: {r.Reason}" + (r.AffectedDate.Length > 0 ? $"\nFor: {RemarkService.DatesText(r.AffectedDate)}" : "")
                         + $"\nApproved by {by} {r.DecidedByName}" + (r.DecisionRemarks.Length > 0 ? $" (remarks: {r.DecisionRemarks})" : "") + $"\n{check}",
                     r.Kind == ChangeKind.Room ? "Room change" : "Schedule change", AttachmentService.Links(r.Attachments)));
             }
@@ -131,7 +131,7 @@ public partial class ApprovalsHomeViewModel : PageViewModelBase
             RequestsEmptyText = "No requests are waiting for you.";
             foreach (var r in await _changes.GetPendingForMeAsync())
                 Requests.Add(new RequestRow(r.Id, $"{r.RequesterName}: {r.ScheduleLabel}",
-                    $"{r.Summary}\nReason: {r.Reason}" + (r.AffectedDate.Length > 0 ? $"\nFor: {RemarkService.DateText(r.AffectedDate)}" : ""),
+                    $"{r.Summary}\nReason: {r.Reason}" + (r.AffectedDate.Length > 0 ? $"\nFor: {RemarkService.DatesText(r.AffectedDate)}" : ""),
                     $"Sent {r.CreatedUtc.ToLocalTime():MMM d, h:mm tt}", AttachmentService.Links(r.Attachments)));
             var name = dean ? "Classroom requests" : "Schedule change requests";
             RequestsHeading = Requests.Count == 0 ? name : $"{name} ({Requests.Count})";

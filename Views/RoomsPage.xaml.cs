@@ -17,4 +17,6 @@ public partial class RoomsPage : ContentPage
         base.OnAppearing();
         await _vm.LoadAsync();
     }
+
+    private async void OnOpenClassrooms(object? sender, EventArgs e) => await Shell.Current.GoToAsync("Classrooms");
 }

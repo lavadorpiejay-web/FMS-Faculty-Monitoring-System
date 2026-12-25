@@ -32,6 +32,32 @@ public partial class FacultyScheduleViewModel : PageViewModelBase
 
     /// <summary>The date the change is needed for.</summary>
     [ObservableProperty] private DateTime _affectedDate = DateTime.Today;
+    [ObservableProperty] private DateTime _affectedDate2 = DateTime.Today;
+    [ObservableProperty] private DateTime _affectedDate3 = DateTime.Today;
+    private int _datesNeeded = 1;
+    public bool NeedsSecondDate => _datesNeeded >= 2;
+    public bool NeedsThirdDate => _datesNeeded >= 3;
+    public string DatesHint => _datesNeeded switch
+    {
+        3 => "This class meets Monday, Wednesday and Friday: give 3 dates, one for each day.",
+        2 => "This class meets Tuesday and Thursday: give 2 dates, one for each day.",
+        _ => "Give the date of the class you want to change."
+    };
+
+    private static DateTime NextOf(DayOfWeek d) => DateTime.Today.AddDays(((int)d - (int)DateTime.Today.DayOfWeek + 7) % 7);
+
+    private void PrepareDates(string? label)
+    {
+        var chosen = _mine.FirstOrDefault(s => ScheduleRules.ScheduleLabel(s) == label);
+        var pattern = ChangeRequestService.PatternDays(chosen?.Day ?? DayOfWeek.Saturday);
+        _datesNeeded = chosen is null ? 1 : pattern.Length;
+        AffectedDate = NextOf(pattern[0]);
+        AffectedDate2 = NextOf(pattern[^1] == pattern[0] ? pattern[0] : pattern[1]);
+        AffectedDate3 = NextOf(pattern[^1]);
+        OnPropertyChanged(nameof(NeedsSecondDate));
+        OnPropertyChanged(nameof(NeedsThirdDate));
+        OnPropertyChanged(nameof(DatesHint));
+    }
 
     [RelayCommand]
     private async Task AttachFileAsync()
@@ -99,6 +125,7 @@ public partial class FacultyScheduleViewModel : PageViewModelBase
     partial void OnSelectedClassChanged(string? value)
     {
         OnPropertyChanged(nameof(SelectedClassText));
+        PrepareDates(value);
         RebuildRoomChoices();
     }
 
@@ -192,6 +219,8 @@ public partial class FacultyScheduleViewModel : PageViewModelBase
         }
     }
 
+    private string DatesCsv() => string.Join(",", new[] { AffectedDate, AffectedDate2, AffectedDate3 }.Take(_datesNeeded).Select(ScheduleRules.DateText));
+
     [RelayCommand]
     private async Task SubmitAsync()
     {
@@ -211,12 +240,12 @@ public partial class FacultyScheduleViewModel : PageViewModelBase
         {
             IsBusy = true;
             var result = await _requests.SubmitAsync(IsRoomChange ? ChangeKind.Room : ChangeKind.Schedule, chosen.Id,
-                NewDay, NewStart, NewEnd, NewSubject, roomId, Reason, ScheduleRules.DateText(AffectedDate), _draft.Names);
+                NewDay, NewStart, NewEnd, NewSubject, roomId, Reason, DatesCsv(), _draft.Names);
             Show(result);
             if (!result.Success) return;
             Reason = "";
             _draft.Clear(false);
-            AffectedDate = DateTime.Today;
+            PrepareDates(SelectedClass);
             NewDay = NewStart = NewEnd = NewSubject = ScheduleRules.NoChange;
             NewRoom = null;
             IsRequestOpen = false;   // fold the form away; the success message and "My requests" stay visible

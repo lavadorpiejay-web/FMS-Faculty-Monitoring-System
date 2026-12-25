@@ -17,4 +17,6 @@ public partial class UnitAttendancePage : ContentPage
         base.OnAppearing();
         await _vm.LoadAsync();
     }
+
+    private async void OnOpenReports(object? sender, EventArgs e) => await Shell.Current.GoToAsync("Reports");
 }

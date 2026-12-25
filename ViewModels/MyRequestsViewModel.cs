@@ -139,7 +139,7 @@ public partial class MyRequestsViewModel : PageViewModelBase
             if (c.DecisionRemarks.Length > 0) status += $"\nRemarks: {c.DecisionRemarks}";
             if (c.DeclineReason.Length > 0) status += $"\nIMS Personnel: {c.DeclineReason}";
             var kind = c.Kind == ChangeKind.Room ? "Change of classroom" : "Change of schedule";
-            var when = c.AffectedDate.Length > 0 ? $" on {RemarkService.DateText(c.AffectedDate)}" : "";
+            var when = c.AffectedDate.Length > 0 ? $" on {RemarkService.DatesText(c.AffectedDate)}" : "";
             items.Add((c.CreatedUtc, new RequestRow(c.Id, $"{kind}: {c.ScheduleLabel}{when}", $"{c.Summary}\nReason: {c.Reason}", status,
                 AttachmentService.Links(c.Attachments), c.Status is ChangeStatus.Pending or ChangeStatus.Approved)));
         }

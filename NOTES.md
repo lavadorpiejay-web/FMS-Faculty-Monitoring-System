@@ -351,3 +351,6 @@ IMS Classrooms screen (toolbar "Classrooms": add, rename, remove, audited; remov
 
 ## Update 2026-12-17 (c)
 Chair/Dean get irregularity alerts and an irregularities section in Reports. MissedCheckService (on sign-in and when Reports opens) files a flagged "Assigned check not done" report and alerts IMS and the READS. Audit now covers sign-in, sign-out, failed sign-in, first and end checks. Not compiled yet.
+
+## Update 2026-12-17 (d)
+Toolbar Reports/Classrooms removed: Reports button on Records/Attendance (IMS, Chair, Dean) and READS Home; Manage classrooms button on IMS Rooms tab. No IMS bell notice for approved changes (IMS Home list stays); applied notice not sent to Chairperson requesters. Applying a change keeps checker floors as IMS set them: READS whose work time or floor no longer fits are released, not told, and IMS gets "Replacement checker needed". Change request dates: Tue/Thu = 2, Mon/Wed/Fri = 3, Saturday = 1 (stored comma separated). Not compiled yet.

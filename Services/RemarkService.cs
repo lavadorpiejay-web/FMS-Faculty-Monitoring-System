@@ -32,6 +32,9 @@ public sealed class RemarkService
         return await _storage.LoadAsync<AttendanceRemark>(JsonStorageService.RemarksFile);
     }
 
+    public static string DatesText(string csv) =>
+        string.Join(", ", csv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(DateText));
+
     public static string DateText(string yyyyMMdd) =>
         DateTime.TryParseExact(yyyyMMdd, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
             ? d.ToString("MMM d, yyyy", CultureInfo.InvariantCulture) : yyyyMMdd;
