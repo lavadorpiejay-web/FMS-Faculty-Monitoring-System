@@ -22,14 +22,25 @@ public partial class MasterViewModel : PageViewModelBase
         _duties = duties;
         _attendance = attendance;
         _audit = audit;
-        var filters = new List<string> { ScheduleRules.AllDepartments };
-        filters.AddRange(AcademicCatalog.AllDepartments);
-        DepartmentFilters = filters;
+        SelectedSchool = AllSchools;
         SelectedDepartment = ScheduleRules.AllDepartments;
+        SelectedBuilding = AllBuildings;
+        SelectedFloor = AllFloors;
     }
 
-    public IReadOnlyList<string> DepartmentFilters { get; }
-    public ObservableCollection<ListRow> ScheduleRows { get; } = new();
+    private const string AllSchools = "All schools";
+    private const string AllBuildings = "All buildings";
+    private const string AllFloors = "All floors";
+    private bool _filling;
+
+    [ObservableProperty] private IReadOnlyList<string> _schoolFilters = new[] { AllSchools };
+    [ObservableProperty] private IReadOnlyList<string> _departmentFilters = new[] { ScheduleRules.AllDepartments };
+    [ObservableProperty] private IReadOnlyList<string> _buildingFilters = new[] { AllBuildings };
+    [ObservableProperty] private IReadOnlyList<string> _floorFilters = new[] { AllFloors };
+    [ObservableProperty] private string? _selectedSchool;
+    [ObservableProperty] private string? _selectedBuilding;
+    [ObservableProperty] private string? _selectedFloor;
+    public ObservableCollection<ScheduleTableRow> ScheduleTable { get; } = new();
     public ObservableCollection<ListRow> DutyRows { get; } = new();
     public ObservableCollection<ListRow> LogRows { get; } = new();
     public ObservableCollection<ListRow> IrregularityRows { get; } = new();
@@ -61,7 +72,30 @@ public partial class MasterViewModel : PageViewModelBase
     [RelayCommand] private void ToggleLog() => LogOpen = !LogOpen;
     [RelayCommand] private void ToggleAudit() => AuditOpen = !AuditOpen;
 
-    partial void OnSelectedDepartmentChanged(string? value) => FillSchedules();
+    partial void OnSelectedSchoolChanged(string? value) { if (!_filling) { RefreshFilters(); FillSchedules(); } }
+    partial void OnSelectedDepartmentChanged(string? value) { if (!_filling) FillSchedules(); }
+    partial void OnSelectedBuildingChanged(string? value) { if (!_filling) { RefreshFilters(); FillSchedules(); } }
+    partial void OnSelectedFloorChanged(string? value) { if (!_filling) FillSchedules(); }
+
+    /// <summary>The department list follows the school, and the floor list follows the building.</summary>
+    private void RefreshFilters()
+    {
+        _filling = true;
+        try
+        {
+            SchoolFilters = new[] { AllSchools }.Concat(_all.Select(s => s.School).Where(x => x.Length > 0).Distinct().Order()).ToList();
+            var inSchool = _all.Where(s => SelectedSchool is null || SelectedSchool == AllSchools || s.School == SelectedSchool);
+            DepartmentFilters = new[] { ScheduleRules.AllDepartments }.Concat(inSchool.Select(s => s.Department).Where(x => x.Length > 0).Distinct().Order()).ToList();
+            if (SelectedDepartment is null || !DepartmentFilters.Contains(SelectedDepartment)) SelectedDepartment = ScheduleRules.AllDepartments;
+            var used = _all.Where(s => _rooms.ContainsKey(s.ClassroomId)).Select(s => _rooms[s.ClassroomId]).ToList();
+            BuildingFilters = new[] { AllBuildings }.Concat(used.Select(r => r.Building).Distinct().Order()).ToList();
+            if (SelectedBuilding is null || !BuildingFilters.Contains(SelectedBuilding)) SelectedBuilding = AllBuildings;
+            FloorFilters = new[] { AllFloors }.Concat(used.Where(r => SelectedBuilding == AllBuildings || r.Building == SelectedBuilding)
+                .Select(r => r.Floor).Distinct().Order().Select(f => $"Floor {f}")).ToList();
+            if (SelectedFloor is null || !FloorFilters.Contains(SelectedFloor)) SelectedFloor = AllFloors;
+        }
+        finally { _filling = false; }
+    }
 
     private static int DayOrder(DayOfWeek d) => d == DayOfWeek.Sunday ? 7 : (int)d;
 
@@ -83,28 +117,33 @@ public partial class MasterViewModel : PageViewModelBase
     /// </summary>
     private void FillSchedules()
     {
-        ScheduleRows.Clear();
-        var shown = _all.Where(s => SelectedDepartment is null || SelectedDepartment == ScheduleRules.AllDepartments || s.Department == SelectedDepartment);
+        ScheduleTable.Clear();
+        bool InRoom(ClassSchedule s) => _rooms.TryGetValue(s.ClassroomId, out var r)
+            && (SelectedBuilding is null || SelectedBuilding == AllBuildings || r.Building == SelectedBuilding)
+            && (SelectedFloor is null || SelectedFloor == AllFloors || $"Floor {r.Floor}" == SelectedFloor);
+        var shown = _all.Where(s => (SelectedSchool is null || SelectedSchool == AllSchools || s.School == SelectedSchool)
+            && (SelectedDepartment is null || SelectedDepartment == ScheduleRules.AllDepartments || s.Department == SelectedDepartment)
+            && ((SelectedBuilding is null || SelectedBuilding == AllBuildings) && (SelectedFloor is null || SelectedFloor == AllFloors) || InRoom(s)));
         var groups = shown
-            .GroupBy(s => (s.SubjectCode, s.FacultyUserId, s.FacultyName, s.Start, s.End, s.ClassroomId, s.Department))
-            .Select(g => (Key: g.Key, Days: g.Select(x => x.Day).Distinct().OrderBy(DayOrder).ToList(), First: g.First()))
-            .OrderBy(g => DayOrder(g.Days[0])).ThenBy(g => ScheduleRules.Minutes(g.Key.Start))
-            .ThenBy(g => g.Key.SubjectCode, StringComparer.Ordinal);
+            .GroupBy(s => (s.SubjectCode, s.FacultyUserId, s.FacultyName, s.Start, s.End, s.ClassroomId, s.Department, s.School))
+            .Select(g => (Key: g.Key, Days: g.Select(x => x.Day).Distinct().OrderBy(DayOrder).ToList()))
+            .OrderBy(g => g.Key.School, StringComparer.Ordinal).ThenBy(g => g.Key.Department, StringComparer.Ordinal)
+            .ThenBy(g => DayOrder(g.Days[0])).ThenBy(g => ScheduleRules.Minutes(g.Key.Start));
 
         foreach (var g in groups)
         {
             _rooms.TryGetValue(g.Key.ClassroomId, out var room);
-            var days = string.Concat(g.Days.Select(DayCode));
-            ScheduleRows.Add(new ListRow(g.First.Id, $"{days} {ScheduleRules.Range(g.Key.Start, g.Key.End)} | {g.Key.SubjectCode}",
-                $"{g.Key.FacultyName} | {ScheduleRules.RoomLabel(room)}", g.Key.Department));
+            ScheduleTable.Add(new ScheduleTableRow(string.Concat(g.Days.Select(DayCode)), ScheduleRules.Range(g.Key.Start, g.Key.End), g.Key.SubjectCode,
+                room is null ? "" : $"{room.Building} {room.RoomNo} (Floor {room.Floor})", g.Key.FacultyName, g.Key.School, g.Key.Department));
         }
-        ScheduleHeading = $"Class schedules ({ScheduleRows.Count})";
+        ScheduleHeading = $"Class schedules ({ScheduleTable.Count})";
     }
 
     public async Task LoadAsync()
     {
         _all = await _schedules.GetVisibleAsync();
         _rooms = (await _schedules.GetRoomsAsync()).ToDictionary(r => r.Id);
+        RefreshFilters();
         FillSchedules();
 
         DutyRows.Clear();
@@ -144,3 +183,6 @@ public partial class MasterViewModel : PageViewModelBase
         AuditHeading = $"Change history ({AuditRows.Count})";
     }
 }
+
+/// <summary>One line of the IMS class schedule table.</summary>
+public sealed record ScheduleTableRow(string Days, string Time, string Subject, string Room, string Instructor, string School, string Department);

@@ -11,7 +11,7 @@
         <VerticalStackLayout Padding="20" Spacing="16">
             <VerticalStackLayout Spacing="4">
               <Label Text="Master schedule" FontSize="20" FontAttributes="Bold" TextColor="{StaticResource DeepGreen}" />
-              <Label Text="Faculty classes alongside READS: assigned school and Work Time. Tap a section to open or close it." FontSize="13" TextColor="{StaticResource Gray600}" />
+              <Label Text="Class schedules as a table you can filter by school, department, building and floor, alongside READS assignments. Tap a section to open or close it." FontSize="13" TextColor="{StaticResource Gray600}" />
             </VerticalStackLayout>
             <Border Style="{StaticResource Card}" Padding="20">
               <VerticalStackLayout Spacing="12">
@@ -23,18 +23,41 @@
                   </Grid.GestureRecognizers>
                 </Grid>
                 <VerticalStackLayout Spacing="12" IsVisible="{Binding ScheduleOpen}">
+                <controls:LabeledPicker Caption="School" Title="All schools" ItemsSource="{Binding SchoolFilters}" SelectedItem="{Binding SelectedSchool, Mode=TwoWay}" />
                 <controls:LabeledPicker Caption="Department" Title="All departments" ItemsSource="{Binding DepartmentFilters}" SelectedItem="{Binding SelectedDepartment, Mode=TwoWay}" />
-                  <VerticalStackLayout Spacing="12" BindableLayout.ItemsSource="{Binding ScheduleRows}">
-                    <BindableLayout.ItemTemplate>
-                      <DataTemplate x:DataType="models:ListRow">
-                        <VerticalStackLayout Spacing="3">
-                          <Label Text="{Binding Title}" FontAttributes="Bold" FontSize="15" />
-                          <Label Text="{Binding Detail}" FontSize="12" TextColor="{StaticResource Gray600}" />
-                          <Label Text="{Binding Extra}" FontSize="12" TextColor="{StaticResource ForestMid}" />
-                        </VerticalStackLayout>
-                      </DataTemplate>
-                    </BindableLayout.ItemTemplate>
+                <controls:LabeledPicker Caption="Building" Title="All buildings" ItemsSource="{Binding BuildingFilters}" SelectedItem="{Binding SelectedBuilding, Mode=TwoWay}" />
+                <controls:LabeledPicker Caption="Floor" Title="All floors" ItemsSource="{Binding FloorFilters}" SelectedItem="{Binding SelectedFloor, Mode=TwoWay}" />
+                <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Always">
+                  <VerticalStackLayout Spacing="0">
+                    <Grid ColumnDefinitions="70,110,100,170,150,170,170" ColumnSpacing="8" BackgroundColor="{StaticResource DeepGreen}" Padding="6,8">
+                      <Label Text="Days" TextColor="White" FontAttributes="Bold" FontSize="12" />
+                      <Label Grid.Column="1" Text="Time" TextColor="White" FontAttributes="Bold" FontSize="12" />
+                      <Label Grid.Column="2" Text="Subject" TextColor="White" FontAttributes="Bold" FontSize="12" />
+                      <Label Grid.Column="3" Text="Room" TextColor="White" FontAttributes="Bold" FontSize="12" />
+                      <Label Grid.Column="4" Text="Instructor" TextColor="White" FontAttributes="Bold" FontSize="12" />
+                      <Label Grid.Column="5" Text="School" TextColor="White" FontAttributes="Bold" FontSize="12" />
+                      <Label Grid.Column="6" Text="Department" TextColor="White" FontAttributes="Bold" FontSize="12" />
+                    </Grid>
+                    <VerticalStackLayout Spacing="0" BindableLayout.ItemsSource="{Binding ScheduleTable}">
+                      <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ScheduleTableRow">
+                          <VerticalStackLayout Spacing="0">
+                            <Grid ColumnDefinitions="70,110,100,170,150,170,170" ColumnSpacing="8" Padding="6,8">
+                              <Label Text="{Binding Days}" FontSize="12" FontAttributes="Bold" />
+                              <Label Grid.Column="1" Text="{Binding Time}" FontSize="12" />
+                              <Label Grid.Column="2" Text="{Binding Subject}" FontSize="12" />
+                              <Label Grid.Column="3" Text="{Binding Room}" FontSize="12" />
+                              <Label Grid.Column="4" Text="{Binding Instructor}" FontSize="12" />
+                              <Label Grid.Column="5" Text="{Binding School}" FontSize="12" />
+                              <Label Grid.Column="6" Text="{Binding Department}" FontSize="12" />
+                            </Grid>
+                            <BoxView HeightRequest="1" Color="#E3E8E5" />
+                          </VerticalStackLayout>
+                        </DataTemplate>
+                      </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
                   </VerticalStackLayout>
+                </ScrollView>
                 </VerticalStackLayout>
               </VerticalStackLayout>
             </Border>
