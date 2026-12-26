@@ -12,6 +12,9 @@ public class CalendarPicker : VerticalStackLayout
     public static readonly BindableProperty MaxCountProperty = BindableProperty.Create(nameof(MaxCount), typeof(int), typeof(CalendarPicker), 1,
         propertyChanged: (b, _, _) => ((CalendarPicker)b).Trim());
 
+    public static readonly BindableProperty AllowPastProperty = BindableProperty.Create(nameof(AllowPast), typeof(bool), typeof(CalendarPicker), false,
+        propertyChanged: (b, _, _) => ((CalendarPicker)b).Render());
+
     private readonly Label _caption = new() { FontSize = 13, FontFamily = "OpenSansSemibold", TextColor = Color.FromArgb("#0B4D2C") };
     private readonly Label _month = new() { FontAttributes = FontAttributes.Bold, HorizontalTextAlignment = TextAlignment.Center, VerticalOptions = LayoutOptions.Center };
     private readonly Label _summary = new() { FontSize = 12, TextColor = Color.FromArgb("#5C6B62") };
@@ -20,6 +23,7 @@ public class CalendarPicker : VerticalStackLayout
 
     public string Caption { get => (string)GetValue(CaptionProperty); set => SetValue(CaptionProperty, value); }
     public string Selected { get => (string)GetValue(SelectedProperty); set => SetValue(SelectedProperty, value); }
+    public bool AllowPast { get => (bool)GetValue(AllowPastProperty); set => SetValue(AllowPastProperty, value); }
     public int MaxCount { get => (int)GetValue(MaxCountProperty); set => SetValue(MaxCountProperty, value); }
 
     public CalendarPicker()
@@ -66,7 +70,7 @@ public class CalendarPicker : VerticalStackLayout
             while (_grid.RowDefinitions.Count <= row) _grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
             var text = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             var on = chosen.Contains(text);
-            var past = date < DateTime.Today;
+            var past = !AllowPast && date < DateTime.Today;
             var b = new Button
             {
                 Text = d.ToString(), FontSize = 13, Padding = 0, HeightRequest = 40, CornerRadius = 8, IsEnabled = !past,

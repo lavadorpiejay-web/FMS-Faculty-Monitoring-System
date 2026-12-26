@@ -24,13 +24,13 @@
             <Border Style="{StaticResource Card}" IsVisible="{Binding IsDebug}" BackgroundColor="{StaticResource GoldSoft}">
                 <VerticalStackLayout Spacing="10">
                     <Label Text="Test clock (debug builds only)" Style="{StaticResource SectionTitle}" />
-                    <Label Text="Pretend it is a day and time that falls inside a duty window, to try logging at any hour."
+                    <Label Text="Pretend it is a date and time that falls inside a duty window. Pick a day from the past week to log attendance for it, so Faculty, IMS, Chairperson and Dean have records to view."
                            FontSize="13" TextColor="{StaticResource Gray600}" />
                     <HorizontalStackLayout Spacing="10">
                         <Switch IsToggled="{Binding UseTestClock, Mode=TwoWay}" VerticalOptions="Center" />
                         <Label Text="Use test clock" VerticalOptions="Center" />
                     </HorizontalStackLayout>
-                    <controls:LabeledPicker Caption="Test day" Title="Choose day" ItemsSource="{Binding Days}" SelectedItem="{Binding TestDay, Mode=TwoWay}" />
+                    <controls:CalendarPicker Caption="Test date (tap any day, including the past week)" AllowPast="True" MaxCount="1" Selected="{Binding TestDate, Mode=TwoWay}" />
                     <controls:LabeledPicker Caption="Test time" Title="Choose time" ItemsSource="{Binding Times}" SelectedItem="{Binding TestTime, Mode=TwoWay}" />
                 </VerticalStackLayout>
             </Border>

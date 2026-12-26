@@ -372,3 +372,6 @@ IMS Master "Class schedules" is now a table (Days, Time, Subject, Room, Instruct
 
 ## Update 2026-12-17 (j)
 IMS accounts are exempt from profile photo verification: their photo is verified on upload (older pending IMS photos count as verified) and never appears in the "Photos to check" list. Not compiled yet.
+
+## Update 2026-12-17 (k)
+Debug test clock on the READS Attendance screen now has a month calendar (CalendarPicker with AllowPast) instead of a weekday picker, so past-week attendance can be logged for testing. MissedCheckService always uses the real time. Not compiled yet.

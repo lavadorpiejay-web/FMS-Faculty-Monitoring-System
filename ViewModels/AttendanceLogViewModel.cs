@@ -96,19 +96,18 @@ public partial class AttendanceLogViewModel : PageViewModelBase
     [ObservableProperty] private string _confirmButtonText = "Submit";
 
     [ObservableProperty] private bool _useTestClock;
-    [ObservableProperty] private string? _testDay;
+    [ObservableProperty] private string _testDate = ScheduleRules.DateText(DateTime.Today);
     [ObservableProperty] private string? _testTime;
 
     partial void OnUseTestClockChanged(bool value) => _ = ApplyTestClockAsync();
-    partial void OnTestDayChanged(string? value) => _ = ApplyTestClockAsync();
+    partial void OnTestDateChanged(string value) => _ = ApplyTestClockAsync();
     partial void OnTestTimeChanged(string? value) => _ = ApplyTestClockAsync();
 
     private async Task ApplyTestClockAsync()
     {
-        if (UseTestClock && TestDay is not null && TestTime is not null)
+        if (UseTestClock && TestTime is not null && DateTime.TryParseExact(TestDate, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var date))
         {
-            var target = ScheduleRules.ParseDay(TestDay);
-            var date = DateTime.Today.AddDays(((int)target - (int)DateTime.Today.DayOfWeek + 7) % 7);
             var hhmm = TimeFormat.To24h(TestTime);
             if (hhmm is null) { _clock.Override = null; await LoadAsync(); return; }
             _clock.Override = date.AddMinutes(ScheduleRules.Minutes(hhmm));

@@ -25,7 +25,7 @@ public sealed class MissedCheckService
         try
         {
             await _storage.InitializeAsync();
-            var now = _clock.Now;
+            var now = DateTime.Now;   // always the real time: a test clock must not create or skip missed-check reports
             var today = now.Date;
             var from = DateTime.TryParse(Preferences.Default.Get(SweepKey, ""), System.Globalization.CultureInfo.InvariantCulture,
                 System.Globalization.DateTimeStyles.None, out var saved) ? saved.Date : today;
