@@ -175,7 +175,7 @@ public partial class FacultyScheduleViewModel : PageViewModelBase
         _allRooms = rooms.ToList();
         var byId = rooms.ToDictionary(r => r.Id);
 
-        _mine = await _schedules.GetVisibleAsync();
+        _mine = await _schedules.GetMineAsync();   // only the person's own classes, also for a Chairperson or Dean
         ScheduleRows.Clear();
         foreach (var s in _mine)
         {
@@ -206,7 +206,7 @@ public partial class FacultyScheduleViewModel : PageViewModelBase
             {
                 ChangeStatus.Pending => r.ApproverRole == UserRole.Chairperson ? "waiting for your Chairperson"
                     : r.ApproverSchool != _mine.FirstOrDefault()?.School ? $"waiting for the Dean of the {r.ApproverSchool}" : "waiting for the Dean",
-                ChangeStatus.Approved => "approved, IMS Personnel notified and will apply it",
+                ChangeStatus.Approved => "approved, waiting for IMS Personnel to apply it",
                 ChangeStatus.Withdrawn => "withdrawn",
                 _ => r.Status.ToString().ToLowerInvariant()
             };

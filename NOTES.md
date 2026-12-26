@@ -357,3 +357,6 @@ Toolbar Reports/Classrooms removed: Reports button on Records/Attendance (IMS, C
 
 ## Update 2026-12-17 (e)
 My schedule request form (Faculty and Chairperson): New days chosen on a weekday chip row (Tue+Thu, Mon+Wed+Fri or Sat alone, any current class), dates on a month calendar (one date per new day, or per current meeting day when days are unchanged), start/end times shown in 12-hour. ProposedDays stored; applying moves this one meeting record (first meeting takes first new day, and so on). Dean has no request form. Not compiled yet.
+
+## Update 2026-12-17 (f)
+Dean tab "My subjects" now opens the same request form as Faculty and Chairperson (FacultySchedulePage). Dean requests: own class schedule or own-school room = approved at once and waiting for IMS (no bell notice to IMS); room on another school floor goes to that Dean. Request form lists only the person's own classes (was whole department or school for Chairperson). Not compiled yet.

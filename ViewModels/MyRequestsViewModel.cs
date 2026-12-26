@@ -111,7 +111,7 @@ public partial class MyRequestsViewModel : PageViewModelBase
     public async Task LoadAsync()
     {
         var me = _session.CurrentUser;
-        IsFaculty = me?.Role is UserRole.Faculty or UserRole.Chairperson;   // the two roles that send classroom and schedule changes
+        IsFaculty = me?.Role is UserRole.Faculty or UserRole.Chairperson or UserRole.Dean;   // the two roles that send classroom and schedule changes
         RouteText = me?.Role switch
         {
             UserRole.Dean => "Your requests go to IMS Personnel for approval.",

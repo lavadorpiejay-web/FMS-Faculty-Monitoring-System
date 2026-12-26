@@ -218,7 +218,7 @@ public sealed class ChangeRequestService
     public async Task<List<ChangeRequest>> GetMineAsync()
     {
         var me = _session.CurrentUser;
-        if (me is null || me.Role is not (UserRole.Faculty or UserRole.Chairperson)) return new();
+        if (me is null || me.Role is not (UserRole.Faculty or UserRole.Chairperson or UserRole.Dean)) return new();
         return (await LoadAsync()).Where(r => r.RequesterUserId == me.Id).OrderByDescending(r => r.CreatedUtc).ToList();
     }
 
@@ -227,7 +227,7 @@ public sealed class ChangeRequestService
         string affectedDate = "", IReadOnlyList<string>? attachments = null, string newDays = "")
     {
         var me = _session.CurrentUser;
-        if (me is null || me.Role is not (UserRole.Faculty or UserRole.Chairperson)) return Fail("Only Faculty and Chairpersons can submit change requests.");
+        if (me is null || me.Role is not (UserRole.Faculty or UserRole.Chairperson or UserRole.Dean)) return Fail("Only Faculty, Chairpersons and Deans can submit change requests.");
         reason = reason.Trim();
         if (reason.Length == 0) return Fail("Give a short reason for the request.");
         if ((attachments?.Count ?? 0) > AttachmentService.MaxPerItem) return Fail($"Attach at most {AttachmentService.MaxPerItem} documents.");
@@ -266,8 +266,8 @@ public sealed class ChangeRequestService
                 ProposedStart = Has(newStart) ? newStart! : "", ProposedEnd = Has(newEnd) ? newEnd! : "",
                 ProposedSubjectCode = subjectCode == s.SubjectCode ? "" : subjectCode,
                 // Faculty -> their Chairperson. A Chairperson's own request is forwarded to the Dean.
-                ApproverRole = me.Role == UserRole.Chairperson ? UserRole.Dean : UserRole.Chairperson, ApproverSchool = s.School,
-                ApproverDepartment = me.Role == UserRole.Chairperson ? "" : s.Department
+                ApproverRole = me.Role is UserRole.Chairperson or UserRole.Dean ? UserRole.Dean : UserRole.Chairperson, ApproverSchool = s.School,
+                ApproverDepartment = me.Role is UserRole.Chairperson or UserRole.Dean ? "" : s.Department
             };
             var candidate = Apply(s, request, subjects);
             if (candidate == s) return Fail("Choose at least one thing to change.");
@@ -332,11 +332,16 @@ public sealed class ChangeRequestService
             AffectedDate = affectedDate, Attachments = attachments?.ToList() ?? new List<string>(),
             Status = ChangeStatus.Pending, CreatedUtc = DateTime.UtcNow
         };
+        // A Dean's own class has no one above to approve it (unless the room is on another school's floor): IMS Personnel apply it next.
+        var selfApproved = me.Role == UserRole.Dean && request.ApproverRole == UserRole.Dean && request.ApproverSchool == s.School;
+        if (selfApproved)
+            request = request with { Status = ChangeStatus.Approved, DecidedUtc = DateTime.UtcNow, DecidedByName = me.FullName, DecisionRemarks = "Dean's own class" };
         requests.Add(request);
         await _storage.SaveAsync(JsonStorageService.RequestsFile, requests);
         await _audit.LogAsync("Change requested", $"{me.FullName}: {request.ScheduleLabel}. {request.Summary}");
 
         // Bell: tell whoever must approve (the Chairperson, or the Dean of the school that owns the floor) that a request is waiting.
+        if (!selfApproved)
         await _notifications.NotifyAsync(new AppNotification
         {
             RecipientRole = request.ApproverRole,
@@ -349,6 +354,8 @@ public sealed class ChangeRequestService
                 + (request.Attachments.Count > 0 ? $"\n{request.Attachments.Count} document(s) attached." : "")
         });
 
+        if (selfApproved)
+            return new OperationResult(true, "Saved. As the Dean of your own class you need no approval; IMS Personnel will check the availability and apply it.");
         var who = request.ApproverRole == UserRole.Chairperson ? "your Chairperson"
             : request.ApproverSchool != s.School ? $"the Dean of the {request.ApproverSchool}" : "the Dean";
         return new OperationResult(true, $"Request sent to {who} for approval. IMS Personnel then check the availability and give the final approval.");

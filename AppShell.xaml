@@ -48,7 +48,7 @@
     <TabBar x:Name="DeanTabs" IsVisible="False">
         <ShellContent Title="Home" Route="DeanHome" ContentTemplate="{DataTemplate views:ApprovalsHomePage}" />
         <ShellContent Title="Departments" Route="DeanDepartments" ContentTemplate="{DataTemplate views:SchoolDirectoryPage}" />
-        <ShellContent Title="My subjects" Route="DeanSubjects" ContentTemplate="{DataTemplate views:MySchedulePage}" />
+        <ShellContent Title="My subjects" Route="DeanSubjects" ContentTemplate="{DataTemplate views:FacultySchedulePage}" />
         <ShellContent Title="Attendance" Route="DeanAttendance" ContentTemplate="{DataTemplate views:UnitAttendancePage}" />
         <ShellContent Title="Requests" Route="DeanRequests" ContentTemplate="{DataTemplate views:MyRequestsPage}" />
         <ShellContent Title="Profile" Route="DeanProfile" ContentTemplate="{DataTemplate views:ProfilePage}" />
