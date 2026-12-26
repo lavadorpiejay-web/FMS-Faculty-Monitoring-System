@@ -25,15 +25,21 @@ public sealed class ReportsPage : ContentPage
         _session = session;
         Title = "Reports";
         var stack = new VerticalStackLayout { Padding = 16, Spacing = 8 };
-        stack.Add(new Label { Text = "From" });
+        stack.Add(new Label { Text = "From", TextColor = Color.FromArgb("#0B4D2C") });
         stack.Add(_from);
-        stack.Add(new Label { Text = "To" });
+        stack.Add(new Label { Text = "To", TextColor = Color.FromArgb("#0B4D2C") });
         stack.Add(_to);
+        var ink = Color.FromArgb("#16221B");
+        _from.TextColor = ink;
+        _to.TextColor = ink;
+        _output.TextColor = ink;
         foreach (var (p, name) in new[] { (_faculty, "Faculty"), (_department, "Department"), (_room, "Classroom"),
                      (_subject, "Subject"), (_status, "Status"), (_checker, "Checked by (assignment)") })
         {
             p.Title = name;
-            stack.Add(new Label { Text = name });
+            p.TextColor = ink;
+            p.TitleColor = Color.FromArgb("#8FA096");
+            stack.Add(new Label { Text = name, TextColor = Color.FromArgb("#0B4D2C") });
             stack.Add(p);
         }
         var show = new Button { Text = "Show report" };

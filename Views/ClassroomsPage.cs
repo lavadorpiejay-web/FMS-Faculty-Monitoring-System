@@ -7,9 +7,27 @@ namespace FacultyMonitoring.Views;
 public sealed class ClassroomsPage : ContentPage
 {
     private readonly ClassroomService _service;
-    private readonly Picker _building = new() { Title = "Building" }, _floor = new() { Title = "Floor" };
-    private readonly Entry _roomNo = new() { Placeholder = "New room name or number" };
-    private readonly Label _message = new();
+    private static readonly Color Ink = Color.FromArgb("#16221B");
+    private static readonly Color Mute = Color.FromArgb("#8FA096");
+    private static readonly Color Green = Color.FromArgb("#0B4D2C");
+    private readonly Picker _building = new() { Title = "Choose a building", TextColor = Ink, TitleColor = Mute };
+    private readonly Picker _floor = new() { Title = "Choose a floor", TextColor = Ink, TitleColor = Mute };
+    private readonly Entry _roomNo = new() { Placeholder = "New room name or number", TextColor = Ink, PlaceholderColor = Mute };
+    private readonly Label _message = new() { TextColor = Ink };
+
+    private static View Field(string caption, View control) => new VerticalStackLayout
+    {
+        Spacing = 4,
+        Children =
+        {
+            new Label { Text = caption, FontSize = 13, FontFamily = "OpenSansSemibold", TextColor = Green },
+            new Border
+            {
+                Stroke = Color.FromArgb("#DCE3DE"), Padding = new Thickness(12, 0),
+                StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(10) }, Content = control
+            }
+        }
+    };
     private readonly VerticalStackLayout _list = new() { Spacing = 6 };
 
     public ClassroomsPage(ClassroomService service)
@@ -35,7 +53,7 @@ public sealed class ClassroomsPage : ContentPage
         };
         Content = new ScrollView
         {
-            Content = new VerticalStackLayout { Padding = 16, Spacing = 8, Children = { _building, _floor, _roomNo, add, _message, _list } }
+            Content = new VerticalStackLayout { Padding = 16, Spacing = 8, Children = { Field("Building", _building), Field("Floor", _floor), Field("New classroom", _roomNo), add, _message, _list } }
         };
     }
 
@@ -60,7 +78,7 @@ public sealed class ClassroomsPage : ContentPage
                 _message.Text = (await _service.RemoveAsync(room.Id)).Message;
                 await RefreshAsync();
             };
-            _list.Add(new HorizontalStackLayout { Spacing = 8, Children = { new Label { Text = room.RoomNo, VerticalOptions = LayoutOptions.Center, WidthRequest = 120 }, rename, remove } });
+            _list.Add(new HorizontalStackLayout { Spacing = 8, Children = { new Label { Text = room.RoomNo, TextColor = Ink, VerticalOptions = LayoutOptions.Center, WidthRequest = 120 }, rename, remove } });
         }
     }
 }
