@@ -89,6 +89,8 @@ public sealed record ChangeRequest
     public string ApproverDepartment { get; init; } = "";
     // Proposed values. Empty / null = unchanged.
     public DayOfWeek? ProposedDay { get; init; }
+    /// <summary>All new meeting days chosen, comma separated (Tuesday,Thursday). Empty for older requests.</summary>
+    public string ProposedDays { get; init; } = "";
     public string ProposedStart { get; init; } = "";
     public string ProposedEnd { get; init; } = "";
     public string ProposedSubjectCode { get; init; } = "";

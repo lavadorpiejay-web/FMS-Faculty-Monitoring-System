@@ -31,33 +31,29 @@ public partial class FacultyScheduleViewModel : PageViewModelBase
     public ObservableCollection<AttachmentLink> DraftAttachments => _draft.Items;
 
     /// <summary>The date the change is needed for.</summary>
-    [ObservableProperty] private DateTime _affectedDate = DateTime.Today;
-    [ObservableProperty] private DateTime _affectedDate2 = DateTime.Today;
-    [ObservableProperty] private DateTime _affectedDate3 = DateTime.Today;
-    private int _datesNeeded = 1;
-    public bool NeedsSecondDate => _datesNeeded >= 2;
-    public bool NeedsThirdDate => _datesNeeded >= 3;
-    public string DatesHint => _datesNeeded switch
-    {
-        3 => "This class meets Monday, Wednesday and Friday: give 3 dates, one for each day.",
-        2 => "This class meets Tuesday and Thursday: give 2 dates, one for each day.",
-        _ => "Give the date of the class you want to change."
-    };
+    [ObservableProperty] private string _newDays = "";
+    [ObservableProperty] private string _selectedDates = "";
 
-    private static DateTime NextOf(DayOfWeek d) => DateTime.Today.AddDays(((int)d - (int)DateTime.Today.DayOfWeek + 7) % 7);
+    private ClassSchedule? Chosen() => _mine.FirstOrDefault(s => ScheduleRules.ScheduleLabel(s) == SelectedClass);
 
-    private void PrepareDates(string? label)
+    /// <summary>How many dates to tap: one per new meeting day, or per current meeting day when the days are not changed.</summary>
+    public int DatesNeeded
     {
-        var chosen = _mine.FirstOrDefault(s => ScheduleRules.ScheduleLabel(s) == label);
-        var pattern = ChangeRequestService.PatternDays(chosen?.Day ?? DayOfWeek.Saturday);
-        _datesNeeded = chosen is null ? 1 : pattern.Length;
-        AffectedDate = NextOf(pattern[0]);
-        AffectedDate2 = NextOf(pattern[^1] == pattern[0] ? pattern[0] : pattern[1]);
-        AffectedDate3 = NextOf(pattern[^1]);
-        OnPropertyChanged(nameof(NeedsSecondDate));
-        OnPropertyChanged(nameof(NeedsThirdDate));
-        OnPropertyChanged(nameof(DatesHint));
+        get
+        {
+            var n = NewDays.Split(',', StringSplitOptions.RemoveEmptyEntries).Length;
+            if (n > 0) return n;
+            return Chosen() is { } c ? ChangeRequestService.PatternDays(c.Day).Length : 1;
+        }
     }
+
+    partial void OnNewDaysChanged(string value) => OnPropertyChanged(nameof(DatesNeeded));
+
+    // The 12-hour labels shown in the pickers; the stored times stay 24-hour.
+    public IReadOnlyList<string> TimeChoices12 { get; } = new[] { ScheduleRules.NoChange }.Concat(ScheduleRules.Times.Select(ScheduleRules.Pretty)).ToList();
+    private static string Raw(string? shown) =>
+        string.IsNullOrEmpty(shown) || shown == ScheduleRules.NoChange ? ScheduleRules.NoChange
+            : ScheduleRules.Times.FirstOrDefault(t => ScheduleRules.Pretty(t) == shown) ?? ScheduleRules.NoChange;
 
     [RelayCommand]
     private async Task AttachFileAsync()
@@ -125,7 +121,8 @@ public partial class FacultyScheduleViewModel : PageViewModelBase
     partial void OnSelectedClassChanged(string? value)
     {
         OnPropertyChanged(nameof(SelectedClassText));
-        PrepareDates(value);
+        SelectedDates = "";
+        OnPropertyChanged(nameof(DatesNeeded));
         RebuildRoomChoices();
     }
 
@@ -219,8 +216,6 @@ public partial class FacultyScheduleViewModel : PageViewModelBase
         }
     }
 
-    private string DatesCsv() => string.Join(",", new[] { AffectedDate, AffectedDate2, AffectedDate3 }.Take(_datesNeeded).Select(ScheduleRules.DateText));
-
     [RelayCommand]
     private async Task SubmitAsync()
     {
@@ -240,12 +235,13 @@ public partial class FacultyScheduleViewModel : PageViewModelBase
         {
             IsBusy = true;
             var result = await _requests.SubmitAsync(IsRoomChange ? ChangeKind.Room : ChangeKind.Schedule, chosen.Id,
-                NewDay, NewStart, NewEnd, NewSubject, roomId, Reason, DatesCsv(), _draft.Names);
+                ScheduleRules.NoChange, Raw(NewStart), Raw(NewEnd), NewSubject, roomId, Reason, SelectedDates, _draft.Names, NewDays);
             Show(result);
             if (!result.Success) return;
             Reason = "";
             _draft.Clear(false);
-            PrepareDates(SelectedClass);
+            SelectedDates = "";
+            NewDays = "";
             NewDay = NewStart = NewEnd = NewSubject = ScheduleRules.NoChange;
             NewRoom = null;
             IsRequestOpen = false;   // fold the form away; the success message and "My requests" stay visible

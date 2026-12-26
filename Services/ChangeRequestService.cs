@@ -147,19 +147,29 @@ public sealed class ChangeRequestService
     private static string PatternText(DayOfWeek[] days) =>
         days.Length == 1 ? days[0].ToString() : string.Join(", ", days.Take(days.Length - 1)) + " and " + days[^1];
 
-    private static string? ValidateDates(DayOfWeek day, string affectedDate)
+    private static List<DayOfWeek> ParseDays(string csv) => (csv ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        .Select(n => Enum.TryParse<DayOfWeek>(n, out var d) ? d : DayOfWeek.Sunday).Distinct().OrderBy(d => d == DayOfWeek.Sunday ? 7 : (int)d).ToList();
+
+    // New meeting days: Tuesday and Thursday, or Monday, Wednesday and Friday, or Saturday alone. Empty = no change.
+    private static string? ValidateNewDays(List<DayOfWeek> days)
     {
-        var pattern = PatternDays(day);
+        if (days.Count == 0) return null;
+        var ok = days.SequenceEqual(new[] { DayOfWeek.Tuesday, DayOfWeek.Thursday })
+            || days.SequenceEqual(new[] { DayOfWeek.Monday, DayOfWeek.Wednesday, DayOfWeek.Friday })
+            || days.SequenceEqual(new[] { DayOfWeek.Saturday });
+        return ok ? null : "Pick Tuesday and Thursday, or Monday, Wednesday and Friday, or Saturday alone.";
+    }
+
+    private static string? ValidateDates(int needed, string affectedDate)
+    {
         var dates = affectedDate.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
-        if (dates.Count != pattern.Length)
-            return $"Give {pattern.Length} date{(pattern.Length == 1 ? "" : "s")} for this class: one for each of {PatternText(pattern)}.";
+        if (dates.Count != needed) return $"Tap {needed} date{(needed == 1 ? "" : "s")} on the calendar for the change.";
         if (dates.Distinct().Count() != dates.Count) return "Each date must be different.";
         foreach (var d in dates)
         {
             if (!DateTime.TryParseExact(d, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var parsed))
                 return "One of the dates is not valid.";
             if (parsed.Date < DateTime.Today) return "The dates the change is needed for cannot be in the past.";
-            if (!pattern.Contains(parsed.DayOfWeek)) return $"{RemarkService.DateText(d)} is not a {PatternText(pattern)}.";
         }
         return null;
     }
@@ -185,7 +195,14 @@ public sealed class ChangeRequestService
     {
         if (r.Kind == ChangeKind.Room) return s with { ClassroomId = r.ProposedClassroomId };
         var c = s;
-        if (r.ProposedDay is { } day) c = c with { Day = day };
+        if (r.ProposedDays.Length > 0)
+        {
+            // Each meeting of a class is its own record: the first meeting takes the first new day, the next the second, and so on.
+            var list = ParseDays(r.ProposedDays);
+            var slot = Array.IndexOf(PatternDays(s.Day), s.Day);
+            c = c with { Day = list[Math.Min(Math.Max(slot, 0), list.Count - 1)] };
+        }
+        else if (r.ProposedDay is { } day) c = c with { Day = day };
         if (r.ProposedStart.Length > 0) c = c with { Start = r.ProposedStart };
         if (r.ProposedEnd.Length > 0) c = c with { End = r.ProposedEnd };
         if (r.ProposedSubjectCode.Length > 0)
@@ -207,7 +224,7 @@ public sealed class ChangeRequestService
 
     public async Task<OperationResult> SubmitAsync(ChangeKind kind, string scheduleId, string? newDay, string? newStart,
         string? newEnd, string? newSubjectCode, string? newClassroomId, string reason,
-        string affectedDate = "", IReadOnlyList<string>? attachments = null)
+        string affectedDate = "", IReadOnlyList<string>? attachments = null, string newDays = "")
     {
         var me = _session.CurrentUser;
         if (me is null || me.Role is not (UserRole.Faculty or UserRole.Chairperson)) return Fail("Only Faculty and Chairpersons can submit change requests.");
@@ -219,7 +236,10 @@ public sealed class ChangeRequestService
         var schedules = await _storage.LoadAsync<ClassSchedule>(JsonStorageService.SchedulesFile);
         var s = schedules.FirstOrDefault(x => x.Id == scheduleId && x.FacultyUserId == me.Id);
         if (s is null) return Fail("Choose one of your classes.");
-        var datesError = ValidateDates(s.Day, affectedDate);
+        var days = kind == ChangeKind.Schedule ? ParseDays(newDays) : new List<DayOfWeek>();
+        var daysError = ValidateNewDays(days);
+        if (daysError is not null) return Fail(daysError);
+        var datesError = ValidateDates(days.Count > 0 ? days.Count : PatternDays(s.Day).Length, affectedDate);
         if (datesError is not null) return Fail(datesError);
 
         var requests = await LoadAsync();
@@ -241,7 +261,8 @@ public sealed class ChangeRequestService
 
             request = new ChangeRequest
             {
-                Kind = kind, ProposedDay = Has(newDay) ? ScheduleRules.ParseDay(newDay!) : null,
+                Kind = kind, ProposedDay = days.Count > 0 ? days[0] : Has(newDay) ? ScheduleRules.ParseDay(newDay!) : null,
+                ProposedDays = string.Join(",", days),
                 ProposedStart = Has(newStart) ? newStart! : "", ProposedEnd = Has(newEnd) ? newEnd! : "",
                 ProposedSubjectCode = subjectCode == s.SubjectCode ? "" : subjectCode,
                 // Faculty -> their Chairperson. A Chairperson's own request is forwarded to the Dean.
@@ -256,7 +277,8 @@ public sealed class ChangeRequestService
             if (conflict is not null) return Fail(conflict);
 
             var parts = new List<string>();
-            if (candidate.Day != s.Day) parts.Add($"Day: {s.Day} to {candidate.Day}");
+            if (days.Count > 0) parts.Add($"Meeting days: {PatternText(PatternDays(s.Day))} to {PatternText(days.ToArray())}");
+            else if (candidate.Day != s.Day) parts.Add($"Day: {s.Day} to {candidate.Day}");
             if (candidate.Start != s.Start || candidate.End != s.End)
                 parts.Add($"Time: {ScheduleRules.Range(s.Start, s.End)} to {ScheduleRules.Range(candidate.Start, candidate.End)}");
             if (candidate.SubjectCode != s.SubjectCode) parts.Add($"Subject: {s.SubjectCode} to {candidate.SubjectCode}");

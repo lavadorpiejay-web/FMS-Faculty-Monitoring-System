@@ -37,18 +37,15 @@
                 </VerticalStackLayout>
                 <controls:LabeledPicker Caption="Type of request" Title="Choose type" ItemsSource="{Binding Kinds}" SelectedItem="{Binding SelectedKind, Mode=TwoWay}" />
                 <VerticalStackLayout Spacing="12" IsVisible="{Binding IsScheduleChange}">
-                  <controls:LabeledPicker Caption="New day" Title="No change" ItemsSource="{Binding DayChoices}" SelectedItem="{Binding NewDay, Mode=TwoWay}" />
-                  <controls:LabeledPicker Caption="New start time" Title="No change" ItemsSource="{Binding TimeChoices}" SelectedItem="{Binding NewStart, Mode=TwoWay}" />
-                  <controls:LabeledPicker Caption="New end time" Title="No change" ItemsSource="{Binding TimeChoices}" SelectedItem="{Binding NewEnd, Mode=TwoWay}" />
+                  <controls:DayChips Caption="New days (tap Tue and Thu, or Mon, Wed and Fri, or Sat)" Selected="{Binding NewDays, Mode=TwoWay}" />
+                  <controls:LabeledPicker Caption="New start time" Title="No change" ItemsSource="{Binding TimeChoices12}" SelectedItem="{Binding NewStart, Mode=TwoWay}" />
+                  <controls:LabeledPicker Caption="New end time" Title="No change" ItemsSource="{Binding TimeChoices12}" SelectedItem="{Binding NewEnd, Mode=TwoWay}" />
                   <controls:LabeledPicker Caption="New subject" Title="No change" ItemsSource="{Binding SubjectChoices}" SelectedItem="{Binding NewSubject, Mode=TwoWay}" />
                 </VerticalStackLayout>
                 <VerticalStackLayout Spacing="12" IsVisible="{Binding IsRoomChange}">
                   <controls:LabeledPicker Caption="New classroom" Title="Choose classroom" ItemsSource="{Binding RoomLabels}" SelectedItem="{Binding NewRoom, Mode=TwoWay}" />
                 </VerticalStackLayout>
-                <Label Text="{Binding DatesHint}" FontSize="12" TextColor="{StaticResource Gray600}" />
-                <controls:DateField Caption="Date the change is needed for" Value="{Binding AffectedDate, Mode=TwoWay}" />
-                <controls:DateField Caption="Second date" Value="{Binding AffectedDate2, Mode=TwoWay}" IsVisible="{Binding NeedsSecondDate}" />
-                <controls:DateField Caption="Third date" Value="{Binding AffectedDate3, Mode=TwoWay}" IsVisible="{Binding NeedsThirdDate}" />
+                <controls:CalendarPicker Caption="Dates the change is needed for" Selected="{Binding SelectedDates, Mode=TwoWay}" MaxCount="{Binding DatesNeeded}" />
                 <controls:LabeledEntry Caption="Reason" Placeholder="Why is the change needed?" Text="{Binding Reason, Mode=TwoWay}" />
                 <controls:AttachmentEditor Items="{Binding DraftAttachments}" AttachCommand="{Binding AttachFileCommand}" RemoveCommand="{Binding RemoveAttachmentCommand}" />
                 <Button Text="Send request" Command="{Binding SubmitCommand}" IsEnabled="{Binding IsNotBusy}" />
