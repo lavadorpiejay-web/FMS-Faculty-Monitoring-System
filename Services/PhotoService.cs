@@ -36,7 +36,9 @@ public sealed class PhotoService
     {
         await _storage.InitializeAsync();
         var all = await _storage.LoadAsync<ProfilePhoto>(JsonStorageService.PhotosFile);
-        _verified = all.Where(p => p.Status == PhotoStatus.Verified && File.Exists(FullPath(p.FileName)))
+        // IMS Personnel are the ones who verify photos, so their own photos need no verification.
+        var ims = (await _storage.LoadAsync<UserAccount>(JsonStorageService.UsersFile)).Where(u => u.Role == UserRole.ImsPersonnel).Select(u => u.Id).ToHashSet();
+        _verified = all.Where(p => (p.Status == PhotoStatus.Verified || (p.Status == PhotoStatus.Pending && ims.Contains(p.UserId))) && File.Exists(FullPath(p.FileName)))
             .GroupBy(p => p.UserId)
             .ToDictionary(g => g.Key, g => FullPath(g.Last().FileName));
     }
@@ -100,10 +102,17 @@ public sealed class PhotoService
             all.Remove(old);
             try { File.Delete(FullPath(old.FileName)); } catch { /* an old file that cannot be deleted is harmless */ }
         }
-        all.Add(new ProfilePhoto { UserId = me.Id, FileName = name, Status = PhotoStatus.Pending, UploadedUtc = DateTime.UtcNow });
+        var exempt = me.Role == UserRole.ImsPersonnel;
+        all.Add(new ProfilePhoto
+        {
+            UserId = me.Id, FileName = name, Status = exempt ? PhotoStatus.Verified : PhotoStatus.Pending, UploadedUtc = DateTime.UtcNow,
+            ReviewedByName = exempt ? me.FullName : "", ReviewedUtc = exempt ? DateTime.UtcNow : null
+        });
         await _storage.SaveAsync(JsonStorageService.PhotosFile, all);
         await RefreshAsync();
-        await _audit.LogAsync("Photo uploaded", $"{me.FullName} uploaded a profile photo for IMS Personnel to check.");
+        await _audit.LogAsync("Photo uploaded", exempt ? $"{me.FullName} (IMS Personnel) uploaded a profile photo; no verification is needed."
+            : $"{me.FullName} uploaded a profile photo for IMS Personnel to check.");
+        if (exempt) return new OperationResult(true, "Photo saved. IMS accounts need no photo verification.");
         return new OperationResult(true, "Photo sent. IMS Personnel will compare it with your records before READS can see it.");
     }
 
@@ -117,7 +126,7 @@ public sealed class PhotoService
         var all = await _storage.LoadAsync<ProfilePhoto>(JsonStorageService.PhotosFile);
         var users = await _storage.LoadAsync<UserAccount>(JsonStorageService.UsersFile);
         var list = new List<PhotoReview>();
-        foreach (var p in all.Where(x => x.Status == PhotoStatus.Pending && x.UserId != me.Id).OrderBy(x => x.UploadedUtc))
+        foreach (var p in all.Where(x => x.Status == PhotoStatus.Pending && x.UserId != me.Id && users.All(u => u.Id != x.UserId || u.Role != UserRole.ImsPersonnel)).OrderBy(x => x.UploadedUtc))
         {
             var u = users.FirstOrDefault(x => x.Id == p.UserId && x.IsUsable);
             var path = FullPath(p.FileName);

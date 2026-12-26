@@ -369,3 +369,6 @@ My schedule: a class with several days offers "Whole schedule" or "Only one day"
 
 ## Update 2026-12-17 (i)
 IMS Master "Class schedules" is now a table (Days, Time, Subject, Room, Instructor, School, Department) with School, Department, Building and Floor filters (department follows school, floor follows building). Not compiled yet.
+
+## Update 2026-12-17 (j)
+IMS accounts are exempt from profile photo verification: their photo is verified on upload (older pending IMS photos count as verified) and never appears in the "Photos to check" list. Not compiled yet.

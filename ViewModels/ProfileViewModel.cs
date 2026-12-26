@@ -78,7 +78,9 @@ public partial class ProfileViewModel : PageViewModelBase
     {
         var mine = await _photos.GetMineAsync();
         PhotoPath = mine.Path;
-        PhotoStatusText = mine.Record switch
+        var isIms = _session.CurrentUser?.Role == UserRole.ImsPersonnel;
+        PhotoStatusText = isIms ? (mine.Record is null ? "No photo yet. IMS accounts need no photo verification, so your photo is shown right away."
+                : "Your photo is shown right away. IMS accounts need no photo verification.") : mine.Record switch
         {
             null => "No photo yet. Upload a clear photo of your face. IMS Personnel will compare it with your records, then READS can see it.",
             { Status: PhotoStatus.Pending } => "Waiting for IMS Personnel to compare it with your records. READS cannot see it yet.",
