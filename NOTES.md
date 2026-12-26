@@ -360,3 +360,6 @@ My schedule request form (Faculty and Chairperson): New days chosen on a weekday
 
 ## Update 2026-12-17 (f)
 Dean tab "My subjects" now opens the same request form as Faculty and Chairperson (FacultySchedulePage). Dean requests: own class schedule or own-school room = approved at once and waiting for IMS (no bell notice to IMS); room on another school floor goes to that Dean. Request form lists only the person's own classes (was whole department or school for Chairperson). Not compiled yet.
+
+## Update 2026-12-17 (g)
+"Date the change is needed for" is now "Days the change is needed for": weekday chips (only the Tue/Thu, Mon/Wed/Fri or Sat pattern the person has classes in), stored in AffectedDays. Conflicts (same room or teacher) for every meeting day are shown live in red and block sending. CalendarPicker.cs is no longer used. Not compiled yet.

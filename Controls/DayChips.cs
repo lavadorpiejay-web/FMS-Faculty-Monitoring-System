@@ -1,12 +1,14 @@
 namespace FacultyMonitoring.Controls;
 
-/// <summary>Tap weekdays like a calendar row. Selected is a comma separated list of day names, Monday first.</summary>
+/// <summary>Tap weekdays like a calendar row. Selected is a comma separated list of day names; Available (optional) limits which days are shown.</summary>
 public class DayChips : VerticalStackLayout
 {
     public static readonly BindableProperty CaptionProperty = BindableProperty.Create(nameof(Caption), typeof(string), typeof(DayChips), "",
         propertyChanged: (b, _, n) => ((DayChips)b)._caption.Text = (string)n);
     public static readonly BindableProperty SelectedProperty = BindableProperty.Create(nameof(Selected), typeof(string), typeof(DayChips), "",
         BindingMode.TwoWay, propertyChanged: (b, _, _) => ((DayChips)b).Render());
+    public static readonly BindableProperty AvailableProperty = BindableProperty.Create(nameof(Available), typeof(string), typeof(DayChips), "",
+        propertyChanged: (b, _, _) => ((DayChips)b).Render());
 
     private static readonly DayOfWeek[] Days = { DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday, DayOfWeek.Saturday };
     private readonly Label _caption = new() { FontSize = 13, FontFamily = "OpenSansSemibold", TextColor = Color.FromArgb("#0B4D2C") };
@@ -14,26 +16,30 @@ public class DayChips : VerticalStackLayout
 
     public string Caption { get => (string)GetValue(CaptionProperty); set => SetValue(CaptionProperty, value); }
     public string Selected { get => (string)GetValue(SelectedProperty); set => SetValue(SelectedProperty, value); }
+    public string Available { get => (string)GetValue(AvailableProperty); set => SetValue(AvailableProperty, value); }
 
     public DayChips()
     {
         Spacing = 4;
-        for (var i = 0; i < Days.Length; i++) _row.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
         Add(_caption);
         Add(_row);
         Render();
     }
 
-    private HashSet<DayOfWeek> Current() => (Selected ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+    private static HashSet<DayOfWeek> Parse(string? csv) => (csv ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
         .Select(n => Enum.TryParse<DayOfWeek>(n, out var d) ? d : (DayOfWeek?)null).Where(d => d is not null).Select(d => d!.Value).ToHashSet();
 
     private void Render()
     {
         _row.Children.Clear();
-        var on = Current();
-        for (var i = 0; i < Days.Length; i++)
+        _row.ColumnDefinitions.Clear();
+        var on = Parse(Selected);
+        var allowed = Parse(Available);
+        var shown = Days.Where(d => allowed.Count == 0 || allowed.Contains(d)).ToList();
+        for (var i = 0; i < shown.Count; i++)
         {
-            var day = Days[i];
+            _row.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+            var day = shown[i];
             var chosen = on.Contains(day);
             var b = new Button
             {
@@ -44,7 +50,7 @@ public class DayChips : VerticalStackLayout
             };
             b.Clicked += (_, _) =>
             {
-                var set = Current();
+                var set = Parse(Selected);
                 if (!set.Remove(day)) set.Add(day);
                 Selected = string.Join(",", Days.Where(set.Contains));
             };

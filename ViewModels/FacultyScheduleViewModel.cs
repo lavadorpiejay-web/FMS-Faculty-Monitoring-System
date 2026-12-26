@@ -32,22 +32,35 @@ public partial class FacultyScheduleViewModel : PageViewModelBase
 
     /// <summary>The date the change is needed for.</summary>
     [ObservableProperty] private string _newDays = "";
-    [ObservableProperty] private string _selectedDates = "";
+    /// <summary>The meeting days the change is needed for (comma separated day names).</summary>
+    [ObservableProperty] private string _affectedDays = "";
+    /// <summary>The days to offer: the Tuesday/Thursday, Monday/Wednesday/Friday or Saturday pattern the person has classes in.</summary>
+    [ObservableProperty] private string _classDays = "";
+    [ObservableProperty] private string _conflictText = "";
+    public bool HasConflicts => ConflictText.Length > 0;
 
     private ClassSchedule? Chosen() => _mine.FirstOrDefault(s => ScheduleRules.ScheduleLabel(s) == SelectedClass);
 
-    /// <summary>How many dates to tap: one per new meeting day, or per current meeting day when the days are not changed.</summary>
-    public int DatesNeeded
-    {
-        get
-        {
-            var n = NewDays.Split(',', StringSplitOptions.RemoveEmptyEntries).Length;
-            if (n > 0) return n;
-            return Chosen() is { } c ? ChangeRequestService.PatternDays(c.Day).Length : 1;
-        }
-    }
+    partial void OnConflictTextChanged(string value) => OnPropertyChanged(nameof(HasConflicts));
+    partial void OnNewDaysChanged(string value) => _ = RefreshConflictsAsync();
+    partial void OnAffectedDaysChanged(string value) => _ = RefreshConflictsAsync();
+    partial void OnNewStartChanged(string? value) => _ = RefreshConflictsAsync();
+    partial void OnNewEndChanged(string? value) => _ = RefreshConflictsAsync();
+    partial void OnNewRoomChanged(string? value) => _ = RefreshConflictsAsync();
 
-    partial void OnNewDaysChanged(string value) => OnPropertyChanged(nameof(DatesNeeded));
+    private async Task RefreshConflictsAsync()
+    {
+        try
+        {
+            var c = Chosen();
+            if (c is null || AffectedDays.Length == 0) { ConflictText = ""; return; }
+            string? roomId = IsRoomChange && NewRoom is not null && _rooms.TryGetValue(NewRoom, out var r) ? r.Id : null;
+            var list = await _requests.PreviewConflictsAsync(c.Id, AffectedDays, IsRoomChange ? "" : NewDays,
+                IsRoomChange ? null : Raw(NewStart), IsRoomChange ? null : Raw(NewEnd), roomId);
+            ConflictText = list.Count == 0 ? "" : "Conflicting schedules on those days:\n" + string.Join("\n", list);
+        }
+        catch (Exception) { ConflictText = ""; }
+    }
 
     // The 12-hour labels shown in the pickers; the stored times stay 24-hour.
     public IReadOnlyList<string> TimeChoices12 { get; } = new[] { ScheduleRules.NoChange }.Concat(ScheduleRules.Times.Select(ScheduleRules.Pretty)).ToList();
@@ -121,8 +134,8 @@ public partial class FacultyScheduleViewModel : PageViewModelBase
     partial void OnSelectedClassChanged(string? value)
     {
         OnPropertyChanged(nameof(SelectedClassText));
-        SelectedDates = "";
-        OnPropertyChanged(nameof(DatesNeeded));
+        var picked = Chosen();
+        AffectedDays = picked is null ? "" : string.Join(",", ChangeRequestService.PatternDays(picked.Day));
         RebuildRoomChoices();
     }
 
@@ -176,6 +189,7 @@ public partial class FacultyScheduleViewModel : PageViewModelBase
         var byId = rooms.ToDictionary(r => r.Id);
 
         _mine = await _schedules.GetMineAsync();   // only the person's own classes, also for a Chairperson or Dean
+        ClassDays = string.Join(",", _mine.SelectMany(s => ChangeRequestService.PatternDays(s.Day)).Distinct().OrderBy(d => (int)d));
         ScheduleRows.Clear();
         foreach (var s in _mine)
         {
@@ -235,12 +249,12 @@ public partial class FacultyScheduleViewModel : PageViewModelBase
         {
             IsBusy = true;
             var result = await _requests.SubmitAsync(IsRoomChange ? ChangeKind.Room : ChangeKind.Schedule, chosen.Id,
-                ScheduleRules.NoChange, Raw(NewStart), Raw(NewEnd), NewSubject, roomId, Reason, SelectedDates, _draft.Names, NewDays);
+                ScheduleRules.NoChange, Raw(NewStart), Raw(NewEnd), NewSubject, roomId, Reason, AffectedDays, _draft.Names, NewDays);
             Show(result);
             if (!result.Success) return;
             Reason = "";
             _draft.Clear(false);
-            SelectedDates = "";
+            AffectedDays = "";
             NewDays = "";
             NewDay = NewStart = NewEnd = NewSubject = ScheduleRules.NoChange;
             NewRoom = null;

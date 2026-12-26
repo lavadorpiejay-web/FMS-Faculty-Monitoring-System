@@ -32,6 +32,10 @@ public sealed class RemarkService
         return await _storage.LoadAsync<AttendanceRemark>(JsonStorageService.RemarksFile);
     }
 
+    /// <summary>What a change request says it is needed for: the meeting days (newer requests) or the dates (older ones).</summary>
+    public static string ForText(ChangeRequest r) =>
+        r.AffectedDays.Length > 0 ? ChangeRequestService.DaysText(r.AffectedDays) : r.AffectedDate.Length > 0 ? DatesText(r.AffectedDate) : "";
+
     public static string DatesText(string csv) =>
         string.Join(", ", csv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(DateText));
 

@@ -45,7 +45,8 @@
                 <VerticalStackLayout Spacing="12" IsVisible="{Binding IsRoomChange}">
                   <controls:LabeledPicker Caption="New classroom" Title="Choose classroom" ItemsSource="{Binding RoomLabels}" SelectedItem="{Binding NewRoom, Mode=TwoWay}" />
                 </VerticalStackLayout>
-                <controls:CalendarPicker Caption="Dates the change is needed for" Selected="{Binding SelectedDates, Mode=TwoWay}" MaxCount="{Binding DatesNeeded}" />
+                <controls:DayChips Caption="Days the change is needed for (your class days)" Available="{Binding ClassDays}" Selected="{Binding AffectedDays, Mode=TwoWay}" />
+                <Label Text="{Binding ConflictText}" IsVisible="{Binding HasConflicts}" TextColor="#B3261E" FontSize="13" />
                 <controls:LabeledEntry Caption="Reason" Placeholder="Why is the change needed?" Text="{Binding Reason, Mode=TwoWay}" />
                 <controls:AttachmentEditor Items="{Binding DraftAttachments}" AttachCommand="{Binding AttachFileCommand}" RemoveCommand="{Binding RemoveAttachmentCommand}" />
                 <Button Text="Send request" Command="{Binding SubmitCommand}" IsEnabled="{Binding IsNotBusy}" />

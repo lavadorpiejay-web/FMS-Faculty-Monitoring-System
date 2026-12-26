@@ -160,18 +160,53 @@ public sealed class ChangeRequestService
         return ok ? null : "Pick Tuesday and Thursday, or Monday, Wednesday and Friday, or Saturday alone.";
     }
 
-    private static string? ValidateDates(int needed, string affectedDate)
+    public static string DaysText(string csv) => PatternText(ParseDays(csv).ToArray());
+
+    // The days the change is needed for: the same kinds of choice as the new days, and the person must have classes on them.
+    private static string? ValidateAffected(List<DayOfWeek> affected, ClassSchedule chosen, List<ClassSchedule> all, string userId)
     {
-        var dates = affectedDate.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
-        if (dates.Count != needed) return $"Tap {needed} date{(needed == 1 ? "" : "s")} on the calendar for the change.";
-        if (dates.Distinct().Count() != dates.Count) return "Each date must be different.";
-        foreach (var d in dates)
-        {
-            if (!DateTime.TryParseExact(d, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var parsed))
-                return "One of the dates is not valid.";
-            if (parsed.Date < DateTime.Today) return "The dates the change is needed for cannot be in the past.";
-        }
+        if (affected.Count == 0) return "Tap the days the change is needed for.";
+        var shape = ValidateNewDays(affected);
+        if (shape is not null) return shape;
+        if (!affected.Contains(chosen.Day)) return $"The class you chose meets on {chosen.Day}. Include {chosen.Day} in the days.";
+        foreach (var d in affected)
+            if (!all.Any(x => x.FacultyUserId == userId && x.Day == d)) return $"You have no class on {d}.";
         return null;
+    }
+
+    /// <summary>Clashes (same room or same teacher at the same time) of the new meetings of a class, one check per meeting day.</summary>
+    private static List<string> ConflictsFor(List<ClassSchedule> all, ClassSchedule s, List<DayOfWeek> affected, List<DayOfWeek> newDays,
+        string? start, string? end, string? roomId)
+    {
+        var meetings = all.Where(x => x.FacultyUserId == s.FacultyUserId && x.SubjectCode == s.SubjectCode && x.Start == s.Start && x.End == s.End
+                && (affected.Count == 0 || affected.Contains(x.Day)))
+            .OrderBy(x => x.Day == DayOfWeek.Sunday ? 7 : (int)x.Day).ToList();
+        if (meetings.All(x => x.Id != s.Id)) meetings.Add(s);
+        var days = newDays.Count > 0 ? newDays : meetings.Select(x => x.Day).ToList();
+        var result = new List<string>();
+        for (var i = 0; i < days.Count; i++)
+        {
+            var origin = i < meetings.Count ? meetings[i] : s;
+            var candidate = origin with
+            {
+                Id = i < meetings.Count ? origin.Id : "NEW-" + i, Day = days[i],
+                Start = Has(start) ? start! : origin.Start, End = Has(end) ? end! : origin.End,
+                ClassroomId = Has(roomId) ? roomId! : origin.ClassroomId
+            };
+            var clash = ScheduleService.FindConflict(all, candidate);
+            if (clash is not null && !result.Contains(clash)) result.Add(clash);
+        }
+        return result;
+    }
+
+    /// <summary>For the request form: the clashes the chosen days, times or room would cause, shown before the request is sent.</summary>
+    public async Task<List<string>> PreviewConflictsAsync(string scheduleId, string affectedDays, string newDays, string? newStart, string? newEnd, string? newClassroomId)
+    {
+        var me = _session.CurrentUser;
+        if (me is null) return new();
+        var schedules = await _storage.LoadAsync<ClassSchedule>(JsonStorageService.SchedulesFile);
+        var s = schedules.FirstOrDefault(x => x.Id == scheduleId && x.FacultyUserId == me.Id);
+        return s is null ? new() : ConflictsFor(schedules, s, ParseDays(affectedDays), ParseDays(newDays), newStart, newEnd, newClassroomId);
     }
 
     private static OperationResult Fail(string message) => new(false, message);
@@ -239,8 +274,9 @@ public sealed class ChangeRequestService
         var days = kind == ChangeKind.Schedule ? ParseDays(newDays) : new List<DayOfWeek>();
         var daysError = ValidateNewDays(days);
         if (daysError is not null) return Fail(daysError);
-        var datesError = ValidateDates(days.Count > 0 ? days.Count : PatternDays(s.Day).Length, affectedDate);
-        if (datesError is not null) return Fail(datesError);
+        var affected = ParseDays(affectedDate);
+        var affectedError = ValidateAffected(affected, s, schedules, me.Id);
+        if (affectedError is not null) return Fail(affectedError);
 
         var requests = await LoadAsync();
         if (requests.Any(r => r.ScheduleId == s.Id && r.Kind == kind && r.Status is ChangeStatus.Pending or ChangeStatus.Approved))
@@ -273,8 +309,8 @@ public sealed class ChangeRequestService
             if (candidate == s) return Fail("Choose at least one thing to change.");
             var timeError = ScheduleRules.CheckTimes(candidate.Start, candidate.End);
             if (timeError is not null) return Fail(timeError);
-            var conflict = ScheduleService.FindConflict(schedules, candidate);
-            if (conflict is not null) return Fail(conflict);
+            var clashes = ConflictsFor(schedules, s, affected, days, newStart, newEnd, null);
+            if (clashes.Count > 0) return Fail("Conflicting schedules on those days: " + string.Join(" ", clashes));
 
             var parts = new List<string>();
             if (days.Count > 0) parts.Add($"Meeting days: {PatternText(PatternDays(s.Day))} to {PatternText(days.ToArray())}");
@@ -321,15 +357,15 @@ public sealed class ChangeRequestService
                 ApproverSchool = approverSchool, ApproverDepartment = approverDepartment,
                 Summary = $"Room: {ScheduleRules.RoomLabel(oldRoom)} to {ScheduleRules.RoomLabel(room)}{note}"
             };
-            var conflict = ScheduleService.FindConflict(schedules, Apply(s, request, subjects));
-            if (conflict is not null) return Fail(conflict);
+            var clashes = ConflictsFor(schedules, s, affected, new List<DayOfWeek>(), null, null, room.Id);
+            if (clashes.Count > 0) return Fail("Conflicting schedules on those days: " + string.Join(" ", clashes));
         }
 
         request = request with
         {
             Id = ScheduleRules.NewId("C"), ScheduleId = s.Id, ScheduleLabel = ScheduleRules.ScheduleLabel(s),
             RequesterUserId = me.Id, RequesterName = me.FullName, Reason = reason,
-            AffectedDate = affectedDate, Attachments = attachments?.ToList() ?? new List<string>(),
+            AffectedDays = string.Join(",", affected.Select(d => d.ToString())), Attachments = attachments?.ToList() ?? new List<string>(),
             Status = ChangeStatus.Pending, CreatedUtc = DateTime.UtcNow
         };
         // A Dean's own class has no one above to approve it (unless the room is on another school's floor): IMS Personnel apply it next.
@@ -350,7 +386,7 @@ public sealed class ChangeRequestService
             Category = NotificationService.ForApprover, RequestId = request.Id,
             Title = $"{(kind == ChangeKind.Room ? "Room" : "Schedule")} change request from {me.FullName}",
             Message = $"{request.ScheduleLabel}\n{request.Summary}\nReason: {reason}"
-                + (affectedDate.Length > 0 ? $"\nFor {affectedDate}" : "")
+                + $"\nFor {DaysText(request.AffectedDays)}"
                 + (request.Attachments.Count > 0 ? $"\n{request.Attachments.Count} document(s) attached." : "")
         });
 
