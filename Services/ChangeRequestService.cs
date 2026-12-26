@@ -162,16 +162,27 @@ public sealed class ChangeRequestService
 
     public static string DaysText(string csv) => PatternText(ParseDays(csv).ToArray());
 
-    // The days the change is needed for: the same kinds of choice as the new days, and the person must have classes on them.
+    /// <summary>Every day this class meets (same teacher, subject and time), Monday first.</summary>
+    private static List<DayOfWeek> MeetingDays(List<ClassSchedule> all, ClassSchedule s) =>
+        all.Where(x => x.FacultyUserId == s.FacultyUserId && x.SubjectCode == s.SubjectCode && x.Start == s.Start && x.End == s.End)
+            .Select(x => x.Day).Append(s.Day).Distinct().OrderBy(d => d == DayOfWeek.Sunday ? 7 : (int)d).ToList();
+
+    // The days the change is needed for: the whole schedule of the class, or just some of its days (the chosen class's day included).
     private static string? ValidateAffected(List<DayOfWeek> affected, ClassSchedule chosen, List<ClassSchedule> all, string userId)
     {
         if (affected.Count == 0) return "Tap the days the change is needed for.";
-        var shape = ValidateNewDays(affected);
-        if (shape is not null) return shape;
-        if (!affected.Contains(chosen.Day)) return $"The class you chose meets on {chosen.Day}. Include {chosen.Day} in the days.";
+        var own = MeetingDays(all, chosen);
         foreach (var d in affected)
-            if (!all.Any(x => x.FacultyUserId == userId && x.Day == d)) return $"You have no class on {d}.";
+            if (!own.Contains(d)) return $"This class does not meet on {d}.";
+        if (!affected.Contains(chosen.Day)) return $"Include {chosen.Day}, the day of the class you chose.";
         return null;
+    }
+
+    private static string? ValidateSomeDays(List<DayOfWeek> days, int changing)
+    {
+        if (days.Count == 0) return null;
+        if (days.Contains(DayOfWeek.Sunday)) return "Choose a day from Monday to Saturday.";
+        return days.Count == changing ? null : $"Pick {changing} new day{(changing == 1 ? "" : "s")}, one for each day you are changing.";
     }
 
     /// <summary>Clashes (same room or same teacher at the same time) of the new meetings of a class, one check per meeting day.</summary>
@@ -234,7 +245,8 @@ public sealed class ChangeRequestService
         {
             // Each meeting of a class is its own record: the first meeting takes the first new day, the next the second, and so on.
             var list = ParseDays(r.ProposedDays);
-            var slot = Array.IndexOf(PatternDays(s.Day), s.Day);
+            var from = r.AffectedDays.Length > 0 ? ParseDays(r.AffectedDays) : PatternDays(s.Day).ToList();
+            var slot = from.IndexOf(s.Day);
             c = c with { Day = list[Math.Min(Math.Max(slot, 0), list.Count - 1)] };
         }
         else if (r.ProposedDay is { } day) c = c with { Day = day };
@@ -272,11 +284,14 @@ public sealed class ChangeRequestService
         var s = schedules.FirstOrDefault(x => x.Id == scheduleId && x.FacultyUserId == me.Id);
         if (s is null) return Fail("Choose one of your classes.");
         var days = kind == ChangeKind.Schedule ? ParseDays(newDays) : new List<DayOfWeek>();
-        var daysError = ValidateNewDays(days);
-        if (daysError is not null) return Fail(daysError);
         var affected = ParseDays(affectedDate);
         var affectedError = ValidateAffected(affected, s, schedules, me.Id);
         if (affectedError is not null) return Fail(affectedError);
+        // Whole schedule (every meeting of the class): the new days form a Tue/Thu, Mon/Wed/Fri or Sat set.
+        // Only some days: each day changed gets one new day, any day from Monday to Saturday.
+        var whole = affected.Count == MeetingDays(schedules, s).Count;
+        var daysError = whole ? ValidateNewDays(days) : ValidateSomeDays(days, affected.Count);
+        if (daysError is not null) return Fail(daysError);
 
         var requests = await LoadAsync();
         if (requests.Any(r => r.ScheduleId == s.Id && r.Kind == kind && r.Status is ChangeStatus.Pending or ChangeStatus.Approved))
@@ -313,7 +328,7 @@ public sealed class ChangeRequestService
             if (clashes.Count > 0) return Fail("Conflicting schedules on those days: " + string.Join(" ", clashes));
 
             var parts = new List<string>();
-            if (days.Count > 0) parts.Add($"Meeting days: {PatternText(PatternDays(s.Day))} to {PatternText(days.ToArray())}");
+            if (days.Count > 0) parts.Add($"{(whole ? "Meeting days" : "Day")}: {PatternText(affected.ToArray())} to {PatternText(days.ToArray())}");
             else if (candidate.Day != s.Day) parts.Add($"Day: {s.Day} to {candidate.Day}");
             if (candidate.Start != s.Start || candidate.End != s.End)
                 parts.Add($"Time: {ScheduleRules.Range(s.Start, s.End)} to {ScheduleRules.Range(candidate.Start, candidate.End)}");

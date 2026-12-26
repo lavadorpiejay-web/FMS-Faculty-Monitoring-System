@@ -37,6 +37,34 @@ public partial class FacultyScheduleViewModel : PageViewModelBase
     /// <summary>The days to offer: the Tuesday/Thursday, Monday/Wednesday/Friday or Saturday pattern the person has classes in.</summary>
     [ObservableProperty] private string _classDays = "";
     [ObservableProperty] private string _conflictText = "";
+
+    private const string WholeText = "Whole schedule (all days of this class)";
+    private const string OneDayText = "Only one day of this class";
+    public IReadOnlyList<string> ScopeChoices { get; } = new[] { WholeText, OneDayText };
+    [ObservableProperty] private string _scope = WholeText;
+    public bool HasManyDays => ClassDays.Contains(',');
+    public string NewDaysCaption => Scope == WholeText
+        ? "New days (Tue and Thu, or Mon, Wed and Fri, or Sat)"
+        : "New day (any day, one for each day you are changing)";
+    partial void OnScopeChanged(string value) => ApplyScope();
+    partial void OnClassDaysChanged(string value) => OnPropertyChanged(nameof(HasManyDays));
+
+    private void ChooseClassDays()
+    {
+        var c = Chosen();
+        ClassDays = c is null ? "" : string.Join(",", _mine.Where(x => x.SubjectCode == c.SubjectCode && x.Start == c.Start && x.End == c.End)
+            .Select(x => x.Day).Append(c.Day).Distinct().OrderBy(d => (int)d));
+        Scope = WholeText;
+        ApplyScope();
+    }
+
+    // Whole schedule = every day the class meets; one day = just the day of the class that was tapped.
+    private void ApplyScope()
+    {
+        var c = Chosen();
+        AffectedDays = c is null ? "" : Scope == WholeText ? ClassDays : c.Day.ToString();
+        OnPropertyChanged(nameof(NewDaysCaption));
+    }
     public bool HasConflicts => ConflictText.Length > 0;
 
     private ClassSchedule? Chosen() => _mine.FirstOrDefault(s => ScheduleRules.ScheduleLabel(s) == SelectedClass);
@@ -134,8 +162,7 @@ public partial class FacultyScheduleViewModel : PageViewModelBase
     partial void OnSelectedClassChanged(string? value)
     {
         OnPropertyChanged(nameof(SelectedClassText));
-        var picked = Chosen();
-        AffectedDays = picked is null ? "" : string.Join(",", ChangeRequestService.PatternDays(picked.Day));
+        ChooseClassDays();
         RebuildRoomChoices();
     }
 
@@ -189,7 +216,6 @@ public partial class FacultyScheduleViewModel : PageViewModelBase
         var byId = rooms.ToDictionary(r => r.Id);
 
         _mine = await _schedules.GetMineAsync();   // only the person's own classes, also for a Chairperson or Dean
-        ClassDays = string.Join(",", _mine.SelectMany(s => ChangeRequestService.PatternDays(s.Day)).Distinct().OrderBy(d => (int)d));
         ScheduleRows.Clear();
         foreach (var s in _mine)
         {

@@ -363,3 +363,6 @@ Dean tab "My subjects" now opens the same request form as Faculty and Chairperso
 
 ## Update 2026-12-17 (g)
 "Date the change is needed for" is now "Days the change is needed for": weekday chips (only the Tue/Thu, Mon/Wed/Fri or Sat pattern the person has classes in), stored in AffectedDays. Conflicts (same room or teacher) for every meeting day are shown live in red and block sending. CalendarPicker.cs is no longer used. Not compiled yet.
+
+## Update 2026-12-17 (h)
+My schedule: a class with several days offers "Whole schedule" or "Only one day". Whole = all its meeting days, new days must be Tue+Thu, Mon+Wed+Fri or Sat. One day = the tapped day, any new day Mon to Sat. Affected days must be days the class really meets. Apply maps affected days to new days in order. Not compiled yet.

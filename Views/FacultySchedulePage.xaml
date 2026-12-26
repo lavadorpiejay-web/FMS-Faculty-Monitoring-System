@@ -37,7 +37,7 @@
                 </VerticalStackLayout>
                 <controls:LabeledPicker Caption="Type of request" Title="Choose type" ItemsSource="{Binding Kinds}" SelectedItem="{Binding SelectedKind, Mode=TwoWay}" />
                 <VerticalStackLayout Spacing="12" IsVisible="{Binding IsScheduleChange}">
-                  <controls:DayChips Caption="New days (tap Tue and Thu, or Mon, Wed and Fri, or Sat)" Selected="{Binding NewDays, Mode=TwoWay}" />
+                  <controls:DayChips Caption="{Binding NewDaysCaption}" Selected="{Binding NewDays, Mode=TwoWay}" />
                   <controls:LabeledPicker Caption="New start time" Title="No change" ItemsSource="{Binding TimeChoices12}" SelectedItem="{Binding NewStart, Mode=TwoWay}" />
                   <controls:LabeledPicker Caption="New end time" Title="No change" ItemsSource="{Binding TimeChoices12}" SelectedItem="{Binding NewEnd, Mode=TwoWay}" />
                   <controls:LabeledPicker Caption="New subject" Title="No change" ItemsSource="{Binding SubjectChoices}" SelectedItem="{Binding NewSubject, Mode=TwoWay}" />
@@ -45,7 +45,8 @@
                 <VerticalStackLayout Spacing="12" IsVisible="{Binding IsRoomChange}">
                   <controls:LabeledPicker Caption="New classroom" Title="Choose classroom" ItemsSource="{Binding RoomLabels}" SelectedItem="{Binding NewRoom, Mode=TwoWay}" />
                 </VerticalStackLayout>
-                <controls:DayChips Caption="Days the change is needed for (your class days)" Available="{Binding ClassDays}" Selected="{Binding AffectedDays, Mode=TwoWay}" />
+                <controls:LabeledPicker Caption="What to change" Title="Choose" ItemsSource="{Binding ScopeChoices}" SelectedItem="{Binding Scope, Mode=TwoWay}" IsVisible="{Binding HasManyDays}" />
+                <controls:DayChips Caption="Days the change is needed for" Available="{Binding ClassDays}" Selected="{Binding AffectedDays, Mode=TwoWay}" />
                 <Label Text="{Binding ConflictText}" IsVisible="{Binding HasConflicts}" TextColor="#B3261E" FontSize="13" />
                 <controls:LabeledEntry Caption="Reason" Placeholder="Why is the change needed?" Text="{Binding Reason, Mode=TwoWay}" />
                 <controls:AttachmentEditor Items="{Binding DraftAttachments}" AttachCommand="{Binding AttachFileCommand}" RemoveCommand="{Binding RemoveAttachmentCommand}" />
